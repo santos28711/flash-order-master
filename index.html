@@ -1867,8 +1867,8 @@
         </div>
       </div>
 
-      <!-- Clean 3-Column Operations Stat Bar -->
-      <div id="kpiLine" class="stat-grid">
+      <!-- Clean Operations Stat Bar + Today 24h (00:00-23:59) Combined Flash & Post Summary -->
+      <div id="kpiLine" class="stat-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
         <div class="stat-cell">
           <span class="stat-label">รอส่งออก</span>
           <span class="stat-val" id="kpiPending">0</span>
@@ -1880,6 +1880,10 @@
         <div class="stat-cell">
           <span class="stat-label">ยอดโอนแล้ว</span>
           <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
+        </div>
+        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px;">
+          <span style="font-weight: 700; color: var(--text-secondary);">📅 วันนี้ (00:00–23:59 รวม Flash+ปณ.)</span>
+          <span id="kpiToday24h" class="tnum" style="font-weight: 700; color: var(--text);">0 ออเดอร์ · ฿0</span>
         </div>
       </div>
 
@@ -4550,11 +4554,12 @@
       clearConfidenceClasses();
       const text = raw.replace(/\r\n/g, '\n');
 
-      // 1. Phones (supports 0xx, +66xx, 66xx with dashes/spaces)
+      // 1. Phones (supports 0xx, +66xx, 66xx with dashes/spaces, even glued right after postal code or โทร)
+      const normalizedPre = text.replace(/เกาะะ/g, 'เกาะ');
       const phones = [];
       const phoneRe = /(?:^|[^\d])((?:\+?66|0)\s*\d{1,2}[-\s.]?\d{3}[-\s.]?\d{3,4})(?!\d)/g;
       let m;
-      while ((m = phoneRe.exec(text)) !== null) {
+      while ((m = phoneRe.exec(normalizedPre)) !== null) {
         const clean = normalizePhoneDigits(m[1]);
         if (clean.length >= 9 && clean.length <= 10 && !phones.includes(clean)) {
           phones.push(clean);
@@ -4562,12 +4567,14 @@
       }
 
       // Strip phone numbers and phone labels, keep name/address labels briefly for line scoring
-      let work = text
-        .replace(/(?:เบอร์โทรศัพท์|เบอร์โทร|เบอร์|โทร\.?|Tel\.?)[\s:=]*/gi, ' ')
+      let work = normalizedPre
+        .replace(/(?:เบอร์โทรศัพท์|เบอร์โทร|เบอร์|โทร\.?|Tel\.?)\s*[:=]?\s*/gi, ' ')
         .replace(/(?:\+?66|0)\s*\d{1,2}[-\s.]?\d{3}[-\s.]?\d{3,4}/g, ' ');
 
-      // Separate glued Thai administrative prefixes (e.g. "ตำบลบ้านฉางอำเภอบ้านฉาง" -> "ตำบลบ้านฉาง อำเภอบ้านฉาง")
-      work = work.replace(/([ก-๙0-9])(ตำบล|แขวง|ต\.|อำเภอ|เขต|อ\.|จังหวัด|จ\.)/g, '$1 $2');
+      // Separate glued Thai administrative prefixes & house numbers attached to names (e.g. "แก้วภาใจแสน570ม.3" -> "แก้วภาใจแสน 570 ม.3")
+      work = work
+        .replace(/([ก-๙]{2,})(\d{1,5})(?=(?:หมู่ที่|หมู่|ม\.|บ\.|ซ\.|ซอย|ถ\.|ถนน|ตำบล|แขวง|ต\.|อำเภอ|เขต|อ\.|จังหวัด|จ\.))/g, '$1 $2 ')
+        .replace(/([ก-๙0-9])(ตำบล|แขวง|ต\.+|อำเภอ|เขต|อ\.+|จังหวัด|จ\.+|หมู่ที่|หมู่|ม\.)/g, '$1 $2');
 
       // 2. 5-Digit Postal Code (Smart: prefer LAST match validated in Thailand DB, avoid 5-digit house numbers)
       const zipCandidates = [];
@@ -4598,7 +4605,11 @@
       if (pickedZipObj) {
         work = work.slice(0, pickedZipObj.idxPos) + ' ' + work.slice(pickedZipObj.idxPos + 5);
       }
-      work = work.replace(/(?:รหัสไปรษณีย์|ไปรษณีย์)[\s:=]*/gi, ' ');
+      if (zip) {
+        const escZip = escapeRegExp(zip);
+        work = work.replace(new RegExp(`(?:^|[^\\d\\/])${escZip}(?!\\d)`, 'g'), ' ');
+      }
+      work = work.replace(/(?:รหัสไปรษณีย์|ไปรษณีย์|รหัส\s*ป\.?\s*ณ\.?|ป\.?\s*ณ\.?)\s*[:=\-]*\s*/gi, ' ');
 
       // 3. Payment & Candidate Amounts
       const hasCod = /(ปลายทาง|cod|เก็บเงินปลายทาง|เก็บปลายทาง)/i.test(text);
@@ -4643,10 +4654,10 @@
         .replace(/(?:เก็บเงินปลายทาง|เก็บปลายทาง|ปลายทาง|cod|โอนแล้ว|โอนเงินแล้ว|ยอดรวม|ยอดชำระ|ยอด)\s*[:=]?\s*[\d,]*\s*(?:บาท|บ\.?)?/gi, ' ')
         .replace(/\b[\d,]{2,6}\s*(?:บาท|บ\.)/gi, ' ');
 
-      // 4. Location Extraction — Stage A: Explicit Thai Prefixes (non-greedy, handles glued text)
-      const subM = work.match(/(?:ตำบล|แขวง|ต\.)\s*([ก-๙a-zA-Z.-]+?)(?=\s|(?:อำเภอ|เขต|อ\.|จังหวัด|จ\.|\d|$))/);
-      const distM = work.match(/(?:อำเภอ|เขต|อ\.)\s*([ก-๙a-zA-Z.-]+?)(?=\s|(?:จังหวัด|จ\.|\d|$))/);
-      const provM = work.match(/(?:จังหวัด|จ\.)\s*([ก-๙a-zA-Z]+?)(?=\s|\d|$)/);
+      // 4. Location Extraction — Stage A: Explicit Thai Prefixes (non-greedy, handles glued text & multiple dots like ต..)
+      const subM = work.match(/(?:ตำบล|แขวง|ต\.+)\s*([ก-๙a-zA-Z.-]+?)(?=\s|(?:อำเภอ|เขต|อ\.+|จังหวัด|จ\.+|\d|$))/);
+      const distM = work.match(/(?:อำเภอ|เขต|อ\.+)\s*([ก-๙a-zA-Z.-]+?)(?=\s|(?:จังหวัด|จ\.+|\d|$))/);
+      const provM = work.match(/(?:จังหวัด|จ\.+)\s*([ก-๙a-zA-Z]+?)(?=\s|\d|$)/);
 
       let clueSub = subM ? subM[1].trim() : '';
       let clueDist = distM ? distM[1].trim() : '';
@@ -4809,7 +4820,9 @@
         .replace(nameLabelRe, '')
         .replace(/^(?:คุณ)[:\s]*/i, '')
         .replace(/\s*(?:อาศัยอยู่|อยู่|ที่อยู่)[\s:=]*$/g, '')
-        .replace(/^[:=\-\s]+|[:=\-\s]+$/g, '')
+        .replace(/\.{2,}/g, ' ')
+        .replace(/^[:=\-\.\s]+|[:=\-\.\s]+$/g, '')
+        .replace(/\s+/g, ' ')
         .trim();
 
       if (lines.length >= 2) {
@@ -4889,9 +4902,12 @@
         }
       }
 
+      if (zip) {
+        addrDetail = addrDetail.replace(new RegExp(`(?:^|\\D)${escapeRegExp(zip)}(?=\\D|$)`, 'g'), ' ');
+      }
       addrDetail = addrDetail
         .replace(/(?:^|\n)(?:ที่อยู่จัดส่ง|ที่อยู่|ชื่อผู้รับ|ชื่อ|ผู้รับ)[\s:=]*/gi, '\n')
-        .replace(/(?:รหัสไปรษณีย์|ไปรษณีย์)[\s:=]*/gi, '')
+        .replace(/(?:รหัสไปรษณีย์|ไปรษณีย์|รหัส\s*ป\.?\s*ณ\.?|ป\.?\s*ณ\.?)\s*[:=\-]*\s*/gi, ' ')
         .replace(/[ \t]+/g, ' ')
         .replace(/\n+/g, '\n')
         .trim();
@@ -6278,10 +6294,10 @@
       const totalPending = flashPending + myOrderPending;
       const trashCount = allLocal.filter(o => o.deleted).length;
 
-      // Bottom Nav Badge
+      // Bottom Nav Badge (นับเฉพาะยอดที่รอส่งออกของ Flash Express เท่านั้น)
       const navBadge = $('navPendingBadge');
-      if (totalPending > 0) {
-        navBadge.textContent = totalPending > 99 ? '99+' : String(totalPending);
+      if (flashPending > 0) {
+        navBadge.textContent = flashPending > 99 ? '99+' : String(flashPending);
         navBadge.classList.remove('hidden');
       } else {
         navBadge.classList.add('hidden');
@@ -6316,13 +6332,28 @@
       const visible = getFilteredOrders();
       const hasCloudCfg = Boolean(getEffectiveFirebaseConfig());
 
-      // 1-Line KPI
+      // 1-Line KPI + Today 24h (00:00 - 23:59) Combined Flash & Post Office Orders
       const kPending = visible.filter(o => o.status === 'pending').length;
       const kCod = visible.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
       const kPaid = visible.reduce((s, o) => s + (o.paymentMode === 'PAID' ? (o.saleAmount || 0) : 0), 0);
       $('kpiPending').textContent = String(kPending);
       $('kpiCod').textContent = `฿${kCod.toLocaleString()}`;
       $('kpiPaid').textContent = `฿${kPaid.toLocaleString()}`;
+
+      const nowObj = new Date();
+      const todayStartMs = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate(), 0, 0, 0, 0).getTime();
+      const todayEndMs = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate(), 23, 59, 59, 999).getTime();
+      const todayOrders = activeAll.filter(o => {
+        const ts = Number(o.createdAtMs) || 0;
+        return ts >= todayStartMs && ts <= todayEndMs;
+      });
+      const todayFlashCnt = todayOrders.filter(o => o.routeChannel !== 'myorder').length;
+      const todayMyOrderCnt = todayOrders.filter(o => o.routeChannel === 'myorder').length;
+      const todayTotalAmt = todayOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : (o.saleAmount || 0)), 0);
+      const t24El = $('kpiToday24h');
+      if (t24El) {
+        t24El.textContent = `${todayOrders.length} ออเดอร์ (⚡${todayFlashCnt} / 📮${todayMyOrderCnt}) · ฿${todayTotalAmt.toLocaleString()}`;
+      }
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
         : (state.activeCategory === 'all' ? 'ทุกช่องทาง' : (isTrash ? 'ถังขยะ' : '⚡ Flash Express'));
