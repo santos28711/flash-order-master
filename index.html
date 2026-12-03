@@ -142,6 +142,16 @@
       box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.08);
     }
 
+    /* Hide spin arrows on number inputs to prevent accidental scroll/click changes */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
     textarea {
       resize: vertical;
     }
@@ -1747,12 +1757,12 @@
           <div id="manualItemPanel" class="stack-8 hidden" style="background:var(--bg); padding:10px; border-radius:var(--radius-sm); border:1px solid var(--border);">
             <div class="grid-2">
               <input type="text" id="mItemName" placeholder="ชื่อสินค้า *" />
-              <input type="number" id="mItemPrice" inputmode="numeric" min="0" placeholder="ราคา/ชิ้น (฿)" />
+              <input type="text" id="mItemPrice" inputmode="numeric" min="0" placeholder="ราคา/ชิ้น (฿)" />
             </div>
             <div class="grid-3">
               <input type="text" id="mItemSize" placeholder="ขนาด" />
               <input type="text" id="mItemColor" placeholder="สี" />
-              <input type="number" id="mItemQty" inputmode="numeric" min="1" value="1" placeholder="จำนวน" />
+              <input type="text" id="mItemQty" inputmode="numeric" min="1" value="1" placeholder="จำนวน" />
             </div>
             <div style="display:flex; justify-content:flex-end; gap:8px;">
               <button type="button" id="btnCancelManualItem" class="btn btn-secondary" style="min-height:40px;">ยกเลิก</button>
@@ -1781,7 +1791,7 @@
               <span>ยอดเงิน (บาท) <span class="req">*</span></span>
               <span id="amountCalcNote" class="badge badge-slate hidden tnum"></span>
             </div>
-            <input type="number" id="fAmount" inputmode="numeric" enterkeyhint="done" min="0" max="500000" step="1" placeholder="0" class="amount-input cod" />
+            <input type="text" id="fAmount" inputmode="numeric" enterkeyhint="done" min="0" max="500000" step="1" placeholder="0" class="amount-input cod" />
             <div id="amountHelper" style="font-size:12px; color:var(--cod); margin-top:4px; font-weight:500;">
               ส่งเข้าช่อง COD (จำนวนเต็ม 1 - 50,000 บาท)
             </div>
@@ -1795,11 +1805,11 @@
           <div id="extraFinanceWrap" class="grid-2 hidden">
             <div>
               <div class="field-label"><span>ค่าส่ง (+฿)</span></div>
-              <input type="number" id="fShipping" inputmode="numeric" enterkeyhint="next" min="0" max="50000" step="1" placeholder="0" class="tnum" />
+              <input type="text" id="fShipping" inputmode="numeric" enterkeyhint="next" min="0" max="50000" step="1" placeholder="0" class="tnum" />
             </div>
             <div>
               <div class="field-label"><span>ส่วนลด (-฿)</span></div>
-              <input type="number" id="fDiscount" inputmode="numeric" enterkeyhint="next" min="0" max="50000" step="1" placeholder="0" class="tnum" style="color:var(--danger);" />
+              <input type="text" id="fDiscount" inputmode="numeric" enterkeyhint="next" min="0" max="50000" step="1" placeholder="0" class="tnum" style="color:var(--danger);" />
             </div>
           </div>
 
@@ -1961,19 +1971,19 @@
           <div class="grid-4">
             <div>
               <div class="field-label"><span>น้ำหนัก (kg)*</span></div>
-              <input type="number" id="sWeight" inputmode="decimal" step="0.01" min="0.01" max="50" />
+              <input type="text" id="sWeight" inputmode="decimal" step="0.01" min="0.01" max="50" />
             </div>
             <div>
               <div class="field-label"><span>ยาว (cm)</span></div>
-              <input type="number" id="sLength" inputmode="numeric" step="1" min="1" max="100" />
+              <input type="text" id="sLength" inputmode="numeric" step="1" min="1" max="100" />
             </div>
             <div>
               <div class="field-label"><span>กว้าง (cm)</span></div>
-              <input type="number" id="sWidth" inputmode="numeric" step="1" min="1" max="100" />
+              <input type="text" id="sWidth" inputmode="numeric" step="1" min="1" max="100" />
             </div>
             <div>
               <div class="field-label"><span>สูง (cm)</span></div>
-              <input type="number" id="sHeight" inputmode="numeric" step="1" min="1" max="100" />
+              <input type="text" id="sHeight" inputmode="numeric" step="1" min="1" max="100" />
             </div>
           </div>
 
@@ -2026,7 +2036,7 @@
             </div>
             <div>
               <div class="field-label"><span>จำนวนพัสดุ (ชิ้น)</span></div>
-              <input type="number" id="sParcels" inputmode="numeric" min="1" max="99" />
+              <input type="text" id="sParcels" inputmode="numeric" min="1" max="99" />
             </div>
           </div>
 
@@ -2052,7 +2062,7 @@
           <div class="grid-2">
             <div>
               <div class="field-label"><span>Declared Value</span></div>
-              <input type="number" id="sDeclared" inputmode="numeric" min="0" max="500000" placeholder="เว้นว่างได้" />
+              <input type="text" id="sDeclared" inputmode="numeric" min="0" max="500000" placeholder="เว้นว่างได้" />
             </div>
             <div>
               <div class="field-label"><span>คำนำหน้าเลขออเดอร์</span></div>
@@ -2114,7 +2124,7 @@
           <input type="hidden" id="editProdId" value="" />
           <div class="grid-2">
             <input type="text" id="pName" placeholder="ชื่อสินค้า *" style="grid-column:span 2;" />
-            <input type="number" id="pPrice" inputmode="numeric" min="0" placeholder="ราคา (บาท)" />
+            <input type="text" id="pPrice" inputmode="numeric" min="0" placeholder="ราคา (บาท)" />
             <input type="text" id="pSize" placeholder="ขนาด/น้ำหนัก (ไม่บังคับ)" />
             <input type="text" id="pColors" placeholder="ตัวเลือกสี เช่น สีเหลือง, สีเงิน (เว้นว่างถ้าไม่มีสี)" style="grid-column:span 2;" />
           </div>
@@ -2208,6 +2218,53 @@
       <div id="staffSecurityNotice" class="card hidden" style="background:var(--surface-subtle); font-size:13px; color:var(--text-secondary);">
         🔒 ส่วนจัดการบัญชีพนักงาน รหัส PIN และประวัติการใช้งาน (Audit Log) สงวนสิทธิ์สำหรับบัญชี <strong>เจ้าของร้าน</strong> เท่านั้น
       </div>
+
+      <!-- 4.5. Sales Report Export (Date Range CSV / XLSX) -->
+      <details id="accSalesReport" class="settings-card">
+        <summary>
+          <span class="acc-title-wrap">
+            <span class="acc-title-text">📊 ส่งออกรายงานยอดขาย (.csv / .xlsx)</span>
+          </span>
+          <span class="acc-right">
+            <span id="accSalesReportBadge" class="badge badge-slate">เลือกช่วงวันที่</span>
+            <span class="acc-chevron">▾</span>
+          </span>
+        </summary>
+        <div class="settings-body">
+          <div class="hint">ดึงข้อมูลยอดขายและรายชื่อลูกค้าตามช่วงวันที่ที่เลือก (ไม่รวมรายการในถังขยะ)</div>
+
+          <div class="chip-wrap" id="repQuickRanges">
+            <button type="button" class="chip-btn" style="min-height:34px; font-size:12px;" data-rep-range="today">วันนี้</button>
+            <button type="button" class="chip-btn" style="min-height:34px; font-size:12px;" data-rep-range="7d">7 วันล่าสุด</button>
+            <button type="button" class="chip-btn" style="min-height:34px; font-size:12px;" data-rep-range="month">เดือนนี้</button>
+            <button type="button" class="chip-btn" style="min-height:34px; font-size:12px;" data-rep-range="all">ทั้งหมด</button>
+          </div>
+
+          <div class="grid-2">
+            <div>
+              <div class="field-label"><span>ตั้งแต่วันที่</span></div>
+              <input type="date" id="repDateFrom" />
+            </div>
+            <div>
+              <div class="field-label"><span>ถึงวันที่</span></div>
+              <input type="date" id="repDateTo" />
+            </div>
+          </div>
+
+          <div id="repSummaryBox" class="badge badge-slate tnum" style="padding:8px 10px; border-radius:var(--radius-sm); white-space:normal;">
+            กำลังคำนวณยอด...
+          </div>
+
+          <div class="grid-2">
+            <button type="button" id="btnExportSalesXlsx" class="btn btn-primary" style="min-height:44px;">
+              📊 ส่งออก Excel (.xlsx)
+            </button>
+            <button type="button" id="btnExportSalesCsv" class="btn btn-outline" style="min-height:44px;">
+              📄 ส่งออก CSV (.csv)
+            </button>
+          </div>
+        </div>
+      </details>
 
       <!-- 5. Collapsible Advanced Settings -->
       <details id="accAdvanced" class="settings-card adv-details">
@@ -2472,16 +2529,16 @@
         <div class="grid-2">
           <div>
             <div class="field-label"><span>ค่าส่ง (+฿)</span></div>
-            <input type="number" id="eShipping" inputmode="numeric" min="0" max="50000" placeholder="0" />
+            <input type="text" id="eShipping" inputmode="numeric" min="0" max="50000" placeholder="0" />
           </div>
           <div>
             <div class="field-label"><span>ส่วนลด (-฿)</span></div>
-            <input type="number" id="eDiscount" inputmode="numeric" min="0" max="50000" placeholder="0" />
+            <input type="text" id="eDiscount" inputmode="numeric" min="0" max="50000" placeholder="0" />
           </div>
         </div>
         <div>
           <div class="field-label"><span>ยอดเงิน (บาท) <span class="req">*</span></span></div>
-          <input type="number" id="eAmount" inputmode="numeric" min="0" max="500000" class="amount-input cod" />
+          <input type="text" id="eAmount" inputmode="numeric" min="0" max="500000" class="amount-input cod" />
         </div>
       </div>
 
@@ -7358,6 +7415,122 @@
       showToast('บันทึกฐานข้อมูลพื้นที่ห่างไกลแล้ว', 'success');
     }
 
+    // --- Sales Report Export (Date Range CSV / XLSX) ---
+    function toLocalYmd(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function setSalesReportRange(preset) {
+      const now = new Date();
+      const todayStr = toLocalYmd(now);
+      if (preset === 'today') {
+        $('repDateFrom').value = todayStr;
+        $('repDateTo').value = todayStr;
+      } else if (preset === '7d') {
+        const d = new Date(now);
+        d.setDate(d.getDate() - 6);
+        $('repDateFrom').value = toLocalYmd(d);
+        $('repDateTo').value = todayStr;
+      } else if (preset === 'month') {
+        const d = new Date(now.getFullYear(), now.getMonth(), 1);
+        $('repDateFrom').value = toLocalYmd(d);
+        $('repDateTo').value = todayStr;
+      } else {
+        $('repDateFrom').value = '';
+        $('repDateTo').value = '';
+      }
+      updateSalesReportSummary();
+    }
+
+    function getSalesReportOrders() {
+      const fromVal = ($('repDateFrom') ? $('repDateFrom').value : '').trim();
+      const toVal = ($('repDateTo') ? $('repDateTo').value : '').trim();
+      const fromMs = fromVal ? new Date(fromVal + 'T00:00:00').getTime() : 0;
+      const toMs = toVal ? new Date(toVal + 'T23:59:59.999').getTime() : Infinity;
+
+      return getAllOrdersSorted().filter(o => {
+        if (o.deleted) return false;
+        const ts = Number(o.createdAtMs) || 0;
+        return ts >= fromMs && ts <= toMs;
+      });
+    }
+
+    function updateSalesReportSummary() {
+      const box = $('repSummaryBox');
+      const badge = $('accSalesReportBadge');
+      if (!box) return;
+      const list = getSalesReportOrders();
+      const codSum = list.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
+      const paidSum = list.reduce((s, o) => s + (o.paymentMode === 'PAID' ? (o.saleAmount || 0) : 0), 0);
+      const grandTotal = codSum + paidSum;
+      box.textContent = `พบ ${list.length} ออเดอร์ · COD ฿${codSum.toLocaleString()} · โอนแล้ว ฿${paidSum.toLocaleString()} · รวม ฿${grandTotal.toLocaleString()}`;
+      if (badge) badge.textContent = `${list.length} ออเดอร์`;
+    }
+
+    function buildSalesReportRows(orders) {
+      const headers = [
+        'วันที่เวลา', 'เลขออเดอร์', 'สถานะ', 'ช่องทางส่ง',
+        'ชื่อผู้รับ', 'ชื่อเฟซบุ๊ก', 'เบอร์โทร',
+        'ตำบล', 'อำเภอ', 'จังหวัด', 'รหัสไปรษณีย์',
+        'รายการสินค้า', 'วิธีชำระ', 'ยอดเงิน (บาท)', 'ค่าส่ง', 'ส่วนลด',
+        'หมายเหตุ', 'ผู้บันทึก'
+      ];
+      const statusMap = { pending: 'รอส่งออก', exported: 'ส่งออกแล้ว', packed: 'แพ็คแล้ว' };
+      const rows = [headers];
+      orders.forEach(o => {
+        const dtStr = formatLogDateTime(o.createdAtMs);
+        const itemsStr = o.salesNote || (Array.isArray(o.items) && o.items.length ? o.items.map(x => String(x).split('|')[0]).join(', ') : '');
+        const amt = o.paymentMode === 'COD' ? parseCleanInt(o.cod) : parseCleanInt(o.saleAmount);
+        rows.push([
+          { type: 's', v: dtStr },
+          { type: 's', v: o.orderNumber || '' },
+          { type: 's', v: statusMap[o.status] || o.status || '' },
+          { type: 's', v: o.routeChannel === 'myorder' ? 'ไปรษณีย์ไทย' : 'Flash Express' },
+          { type: 's', v: o.name || '' },
+          { type: 's', v: o.fbName || '' },
+          { type: 's', v: normalizePhoneDigits(o.phone1) },
+          { type: 's', v: o.subdistrict || '' },
+          { type: 's', v: o.district || '' },
+          { type: 's', v: o.province || '' },
+          { type: 's', v: String(o.postal || '').trim() },
+          { type: 's', v: itemsStr },
+          { type: 's', v: o.paymentMode === 'COD' ? 'COD' : 'โอนแล้ว' },
+          { type: 'n', v: amt },
+          { type: 'n', v: parseCleanInt(o.shippingFee) },
+          { type: 'n', v: parseCleanInt(o.discount) },
+          { type: 's', v: o.remark || '' },
+          { type: 's', v: o.createdByName || '' }
+        ]);
+      });
+      return rows;
+    }
+
+    function exportSalesReport(format) {
+      const orders = getSalesReportOrders();
+      if (orders.length === 0) {
+        return showToast('ไม่พบออเดอร์ในช่วงวันที่ที่เลือก', 'warning');
+      }
+      const fromVal = ($('repDateFrom').value || 'all').replace(/-/g, '');
+      const toVal = ($('repDateTo').value || 'all').replace(/-/g, '');
+      const stamp = `${fromVal}_to_${toVal}`;
+      const rows = buildSalesReportRows(orders);
+
+      if (format === 'xlsx') {
+        const blob = buildXlsxBlob('Sales Report', rows);
+        downloadBlob(blob, `Sales_Report_${stamp}.xlsx`);
+        showToast(`ส่งออกรายงานยอดขาย ${orders.length} รายการ (.xlsx) เรียบร้อย`, 'success');
+      } else {
+        const csvEsc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csvLines = rows.map((row, idx) => {
+          if (idx === 0) return row.map(csvEsc).join(',');
+          return row.map(c => csvEsc(typeof c === 'object' ? c.v : c)).join(',');
+        });
+        const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        downloadBlob(blob, `Sales_Report_${stamp}.csv`);
+        showToast(`ส่งออกรายงานยอดขาย ${orders.length} รายการ (.csv) เรียบร้อย`, 'success');
+      }
+    }
+
     function backupJson() {
       const payload = {
         version: 7,
@@ -7522,6 +7695,7 @@
       if (tab === 'queue') scheduleQueueRender();
       if (tab === 'settings') {
         updateSyncPillUI();
+        updateSalesReportSummary();
         if (isOwner()) {
           renderUserManageList();
           populateLogUserFilter();
@@ -7583,6 +7757,20 @@
     // 17. EVENT BINDINGS & APP BOOTSTRAP
     // =========================================================================
     function bindEvents() {
+      // Sanitize numeric text inputs (no scroll wheel or arrow-key stepping possible; only typing or product selection)
+      const intFieldIds = new Set(['fAmount', 'fShipping', 'fDiscount', 'eAmount', 'eShipping', 'eDiscount', 'mItemPrice', 'mItemQty', 'pPrice', 'sLength', 'sWidth', 'sHeight', 'sParcels', 'sDeclared']);
+      document.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!el || el.tagName !== 'INPUT') return;
+        if (intFieldIds.has(el.id)) {
+          const clean = el.value.replace(/\D/g, '');
+          if (el.value !== clean) el.value = clean;
+        } else if (el.id === 'sWeight') {
+          const clean = el.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+          if (el.value !== clean) el.value = clean;
+        }
+      }, true);
+
       // Bottom Nav Tabs
       document.querySelectorAll('.nav-item').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -8315,6 +8503,16 @@
       });
 
       $('btnFlushOutboxNow').addEventListener('click', () => flushOutbox(true));
+      $('repQuickRanges').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-rep-range]');
+        if (btn) setSalesReportRange(btn.dataset.repRange);
+      });
+      $('repDateFrom').addEventListener('change', updateSalesReportSummary);
+      $('repDateTo').addEventListener('change', updateSalesReportSummary);
+      $('btnExportSalesXlsx').addEventListener('click', () => exportSalesReport('xlsx'));
+      $('btnExportSalesCsv').addEventListener('click', () => exportSalesReport('csv'));
+      setSalesReportRange('month');
+
       $('btnBackupJson').addEventListener('click', backupJson);
       $('restoreJsonInput').addEventListener('change', (e) => {
         if (e.target.files && e.target.files[0]) restoreJson(e.target.files[0]);
