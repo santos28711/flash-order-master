@@ -4566,10 +4566,10 @@
         }
       }
 
-      // Strip phone numbers and phone labels, keep name/address labels briefly for line scoring
+      // Strip phone numbers FIRST (with non-digit boundary so trailing 0 of a postal code like 52130 is NEVER eaten), THEN strip phone labels
       let work = normalizedPre
-        .replace(/(?:เบอร์โทรศัพท์|เบอร์โทร|เบอร์|โทร\.?|Tel\.?)\s*[:=]?\s*/gi, ' ')
-        .replace(/(?:\+?66|0)\s*\d{1,2}[-\s.]?\d{3}[-\s.]?\d{3,4}/g, ' ');
+        .replace(/(^|[^\d])(?:\+?66|0)\s*\d{1,2}[-\s.]?\d{3}[-\s.]?\d{3,4}(?!\d)/g, '$1 ')
+        .replace(/(?:เบอร์โทรศัพท์|เบอร์โทร|เบอร์|โทร\.?|Tel\.?)\s*[:=]?\s*/gi, ' ');
 
       // Separate glued Thai administrative prefixes & house numbers attached to names (e.g. "แก้วภาใจแสน570ม.3" -> "แก้วภาใจแสน 570 ม.3")
       work = work
@@ -4877,8 +4877,14 @@
           // Fallback: check inline split on first line
           const idx = lines[0].search(addrIndicatorRe);
           if (idx > 2) {
-            name = cleanExtractedName(lines[0].slice(0, idx));
-            const rest = lines[0].slice(idx).replace(/^(?:อาศัยอยู่|อยู่)\s*/, '').trim();
+            let rawNamePart = lines[0].slice(0, idx).trim();
+            let rest = lines[0].slice(idx).replace(/^(?:อาศัยอยู่|อยู่)\s*/, '').trim();
+            const tailHouseM = rawNamePart.match(/^(.*?)\s+(\d{1,5}(?:\/\d{1,4})?)$/);
+            if (tailHouseM && tailHouseM[1].trim().length >= 2) {
+              rawNamePart = tailHouseM[1];
+              rest = `${tailHouseM[2]} ${rest}`;
+            }
+            name = cleanExtractedName(rawNamePart);
             addrDetail = [rest, ...lines.slice(1)].filter(Boolean).join('\n');
           } else {
             addrDetail = lines.join('\n');
@@ -4888,8 +4894,15 @@
         const single = lines[0];
         const idx = single.search(addrIndicatorRe);
         if (idx > 1) {
-          name = cleanExtractedName(single.slice(0, idx));
-          addrDetail = single.slice(idx).replace(/^(?:อาศัยอยู่|อยู่)\s*/, '').trim();
+          let rawNamePart = single.slice(0, idx).trim();
+          let rawAddrPart = single.slice(idx).replace(/^(?:อาศัยอยู่|อยู่)\s*/, '').trim();
+          const tailHouseM = rawNamePart.match(/^(.*?)\s+(\d{1,5}(?:\/\d{1,4})?)$/);
+          if (tailHouseM && tailHouseM[1].trim().length >= 2) {
+            rawNamePart = tailHouseM[1];
+            rawAddrPart = `${tailHouseM[2]} ${rawAddrPart}`;
+          }
+          name = cleanExtractedName(rawNamePart);
+          addrDetail = rawAddrPart;
         } else {
           const stripped = cleanExtractedName(single);
           const parts = stripped.split(/\s+/);
