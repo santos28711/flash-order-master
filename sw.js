@@ -1,9 +1,8 @@
-const CACHE_NAME = 'fom-app-shell-v7';
+const CACHE_NAME = 'fom-app-shell-v11';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './icon.svg',
   './icon-192.png',
   './icon-512.png'
 ];
@@ -34,7 +33,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
 
-  // Never intercept live Firebase Auth / Firestore traffic
   if (
     url.hostname.includes('firestore.googleapis.com') ||
     url.hostname.includes('identitytoolkit.googleapis.com') ||
@@ -44,7 +42,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigation (HTML): Network-first so updates appear immediately when online, fallback to cache offline
   if (req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname === '/') {
     event.respondWith(
       fetch(req)
@@ -60,7 +57,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static app assets, Google Fonts, Firebase ESM SDK scripts: Cache-first with background refresh
   const isCacheableOrigin =
     url.origin === self.location.origin ||
     url.hostname === 'www.gstatic.com' ||
