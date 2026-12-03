@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fom-app-shell-v14';
+const CACHE_NAME = 'fom-app-shell-v18';
 const STATIC_ASSETS = [
   './',
   './index.html',
