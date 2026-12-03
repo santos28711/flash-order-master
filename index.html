@@ -1593,7 +1593,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (MyOrder)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v23)</p>
         </div>
       </div>
 
@@ -4555,7 +4555,9 @@
       const text = raw.replace(/\r\n/g, '\n');
 
       // 1. Phones (supports 0xx, +66xx, 66xx with dashes/spaces, even glued right after postal code or โทร)
-      const normalizedPre = text.replace(/เกาะะ/g, 'เกาะ');
+      const normalizedPre = text
+        .replace(/เกาะะ/g, 'เกาะ')
+        .replace(/([0-9])บ([ก-๙])/g, '$1 บ.$2');
       const phones = [];
       const phoneRe = /(?:^|[^\d])((?:\+?66|0)\s*\d{1,2}[-\s.]?\d{3}[-\s.]?\d{3,4})(?!\d)/g;
       let m;
@@ -4787,14 +4789,21 @@
         }
       }
 
-      // Narrow by Subdistrict if found
+      // Narrow by Subdistrict if found (supports minor Thai vowel omission like ศลา -> ศาลา)
       if (clueSub) {
+        const stripThaiVowels = (s) => String(s || '').replace(/[ะาิีึืุูเแโใไั็่้๊๋์]/g, '');
+        const subSkel = stripThaiVowels(clueSub);
         const fExact = candidates.filter(r => r.d === clueSub);
         if (fExact.length > 0) {
           candidates = fExact;
         } else {
           const fPart = candidates.filter(r => r.d.includes(clueSub) || clueSub.includes(r.d));
-          if (fPart.length > 0) candidates = fPart;
+          if (fPart.length > 0) {
+            candidates = fPart;
+          } else if (subSkel.length >= 2) {
+            const fSkel = candidates.filter(r => stripThaiVowels(r.d) === subSkel);
+            if (fSkel.length > 0) candidates = fSkel;
+          }
         }
       }
 
@@ -8043,6 +8052,10 @@
         checkDuplicatePhone();
         updateCounters();
         updateStickySaveSummary();
+        if ($('pasteBox').value.trim()) {
+          state.pendingReParseAfterDb = true;
+          runSmartParser(false);
+        }
       } catch {}
     }
 
