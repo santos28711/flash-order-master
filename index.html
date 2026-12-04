@@ -1593,7 +1593,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v23)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v24)</p>
         </div>
       </div>
 
@@ -1881,9 +1881,15 @@
           <span class="stat-label">ยอดโอนแล้ว</span>
           <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
         </div>
-        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px;">
-          <span style="font-weight: 700; color: var(--text-secondary);">📅 วันนี้ (00:00–23:59 รวม Flash+ปณ.)</span>
-          <span id="kpiToday24h" class="tnum" style="font-weight: 700; color: var(--text);">0 ออเดอร์ · ฿0</span>
+        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span style="font-weight: 700; color: var(--text-secondary);">📅 วันนี้ (00:00–23:59 รวม Flash+ปณ.)</span>
+            <span id="kpiToday24h" class="tnum" style="font-weight: 700; color: var(--text);">0 ออเดอร์ · ฿0</span>
+          </div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span style="font-weight: 600; color: var(--muted);">🚚 ค่าส่ง Flash วันนี้ (17฿ + COD 1.5%)</span>
+            <span id="kpiTodayFlashShip" class="tnum" style="font-weight: 700; color: var(--cod);">฿0.00</span>
+          </div>
         </div>
       </div>
 
@@ -5649,7 +5655,8 @@
           size: String(item.size || '').trim(),
           color: String(item.color || '').trim(),
           qty: parseCleanInt(item.qty) || 1,
-          price: parseCleanInt(item.price)
+          price: parseCleanInt(item.price),
+          isManual: Boolean(item.isManual)
         });
       }
       if (!state.amountLockedManual) {
@@ -5887,8 +5894,29 @@
       updateStickySaveSummary();
     }
 
+    function getSafeDefaultCodItem() {
+      const raw = String((state.settings && state.settings.defaultCodItem) || '').trim();
+      const parts = raw.split('|').map(s => s.trim());
+      if (parts.length === 4 && parts[0] && parts[1] && parts[2] && parseCleanInt(parts[3]) >= 1) {
+        return `${parts[0]}|${parts[1]}|${parts[2]}|${parseCleanInt(parts[3])}`;
+      }
+      return 'สินค้าทั่วไป|ปกติ|ตามภาพ|1';
+    }
+
+    function sanitizeFlashItemDesc(raw) {
+      const fallback = getSafeDefaultCodItem();
+      const str = String(raw || '').trim();
+      if (!str) return fallback;
+      const parts = str.split('|').map(s => s.trim());
+      if (parts.length !== 4 || !parts[0] || !parts[1] || !parts[2]) return fallback;
+      const qty = parseCleanInt(parts[3]);
+      if (qty < 1) return fallback;
+      return `${parts[0]}|${parts[1]}|${parts[2]}|${qty}`;
+    }
+
     function formatItemForFlash(it) {
       if (!it || !it.name) return '';
+      if (it.isManual) return getSafeDefaultCodItem();
       const n = String(it.name).trim().replace(/\|/g, ' ');
       const s = String(it.size || 'ปกติ').trim().replace(/\|/g, ' ');
       const c = String(it.color || 'ตามภาพ').trim().replace(/\|/g, ' ');
@@ -6081,8 +6109,27 @@
         }
 
         const commitSave = async () => {
-          const itemsFormatted = state.formItems.map(formatItemForFlash).filter(Boolean);
-          const salesNote = state.formItems.map(it => `${it.name}${it.color ? `(${it.color})` : ''} x${it.qty}`).join(', ');
+          const defCod = getSafeDefaultCodItem();
+          let itemsFormatted = [];
+          let addedDefaultOnce = false;
+          state.formItems.forEach(it => {
+            const f = formatItemForFlash(it);
+            if (!f) return;
+            if (it.isManual && f === defCod) {
+              if (!addedDefaultOnce) {
+                itemsFormatted.push(f);
+                addedDefaultOnce = true;
+              }
+            } else {
+              itemsFormatted.push(f);
+            }
+          });
+          if (state.paymentMode === 'COD' && itemsFormatted.length === 0) {
+            itemsFormatted = [defCod];
+          }
+          const salesNote = state.formItems.length > 0
+            ? state.formItems.map(it => `${it.name}${it.color ? `(${it.color})` : ''} x${it.qty}`).join(', ')
+            : remark;
           const isMyOrder = state.mainZoneInfo.isRemote && !state.mainZoneOverrideNormal;
           const routeChannel = isMyOrder ? 'myorder' : 'flash';
           const now = Date.now();
@@ -6369,12 +6416,24 @@
         const ts = Number(o.createdAtMs) || 0;
         return ts >= todayStartMs && ts <= todayEndMs;
       });
-      const todayFlashCnt = todayOrders.filter(o => o.routeChannel !== 'myorder').length;
+      const todayFlashOrders = todayOrders.filter(o => o.routeChannel !== 'myorder');
+      const todayFlashCnt = todayFlashOrders.length;
       const todayMyOrderCnt = todayOrders.filter(o => o.routeChannel === 'myorder').length;
       const todayTotalAmt = todayOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : (o.saleAmount || 0)), 0);
       const t24El = $('kpiToday24h');
       if (t24El) {
         t24El.textContent = `${todayOrders.length} ออเดอร์ (⚡${todayFlashCnt} / 📮${todayMyOrderCnt}) · ฿${todayTotalAmt.toLocaleString()}`;
+      }
+      const todayFlashCodAmt = todayFlashOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
+      const todayFlashBaseShip = todayFlashCnt * 17;
+      const todayFlashCodFee = todayFlashCodAmt * 0.015;
+      const todayFlashShipTotal = todayFlashBaseShip + todayFlashCodFee;
+      const tShipEl = $('kpiTodayFlashShip');
+      if (tShipEl) {
+        const fmt2 = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        tShipEl.textContent = todayFlashCnt > 0
+          ? `฿${fmt2(todayFlashShipTotal)} (ส่ง ฿${todayFlashBaseShip.toLocaleString()} + COD ฿${fmt2(todayFlashCodFee)})`
+          : '฿0.00';
       }
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
@@ -7254,14 +7313,15 @@
       const hei = Math.min(100, Math.max(1, parseCleanInt(s.height || 6)));
       const parcels = Math.max(1, parseCleanInt(s.parcels || 1));
       const decl = s.declaredValue ? Math.min(500000, Math.max(1, parseCleanInt(s.declaredValue))) : '';
-      const defCodItem = s.defaultCodItem || 'สินค้าทั่วไป|ปกติ|ตามภาพ|1';
+      const defCodItem = getSafeDefaultCodItem();
 
       const rows = [FLASH_HEADERS, FLASH_ROW2_NOTES];
 
       orders.forEach(o => {
         const isCod = o.paymentMode === 'COD';
         const codVal = isCod ? Math.min(50000, Math.max(1, parseCleanInt(o.cod))) : '';
-        const items = Array.isArray(o.items) ? o.items.filter(Boolean).slice(0, 5) : [];
+        const rawItems = Array.isArray(o.items) ? o.items.filter(Boolean).slice(0, 5) : [];
+        const items = isCod ? rawItems.map(x => sanitizeFlashItemDesc(x)) : rawItems;
         if (isCod && items.length === 0) items.push(defCodItem);
 
         const locObj = o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: o.postal } : null;
@@ -8466,7 +8526,8 @@
           price: parseCleanInt($('mItemPrice').value),
           size: $('mItemSize').value.trim(),
           color: $('mItemColor').value.trim(),
-          qty: Math.max(1, parseCleanInt($('mItemQty').value || 1))
+          qty: Math.max(1, parseCleanInt($('mItemQty').value || 1)),
+          isManual: true
         });
         $('mItemName').value = '';
         $('mItemPrice').value = '';
