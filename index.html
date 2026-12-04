@@ -1593,7 +1593,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v24)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v25)</p>
         </div>
       </div>
 
@@ -1881,14 +1881,13 @@
           <span class="stat-label">ยอดโอนแล้ว</span>
           <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
         </div>
-        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px;">
+        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12px;">
           <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
             <span style="font-weight: 700; color: var(--text-secondary);">📅 วันนี้ (00:00–23:59 รวม Flash+ปณ.)</span>
             <span id="kpiToday24h" class="tnum" style="font-weight: 700; color: var(--text);">0 ออเดอร์ · ฿0</span>
           </div>
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-            <span style="font-weight: 600; color: var(--muted);">🚚 ค่าส่ง Flash วันนี้ (17฿ + COD 1.5%)</span>
-            <span id="kpiTodayFlashShip" class="tnum" style="font-weight: 700; color: var(--cod);">฿0.00</span>
+          <div style="display: flex; justify-content: flex-end;">
+            <span id="kpiTodayFlashShip" class="tnum" style="font-weight: 700; color: var(--cod);">ค่าส่ง Flash ฿0</span>
           </div>
         </div>
       </div>
@@ -6425,15 +6424,10 @@
         t24El.textContent = `${todayOrders.length} ออเดอร์ (⚡${todayFlashCnt} / 📮${todayMyOrderCnt}) · ฿${todayTotalAmt.toLocaleString()}`;
       }
       const todayFlashCodAmt = todayFlashOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
-      const todayFlashBaseShip = todayFlashCnt * 17;
-      const todayFlashCodFee = todayFlashCodAmt * 0.015;
-      const todayFlashShipTotal = todayFlashBaseShip + todayFlashCodFee;
+      const todayFlashShipTotal = Math.round((todayFlashCnt * 17) + (todayFlashCodAmt * 0.015));
       const tShipEl = $('kpiTodayFlashShip');
       if (tShipEl) {
-        const fmt2 = (n) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        tShipEl.textContent = todayFlashCnt > 0
-          ? `฿${fmt2(todayFlashShipTotal)} (ส่ง ฿${todayFlashBaseShip.toLocaleString()} + COD ฿${fmt2(todayFlashCodFee)})`
-          : '฿0.00';
+        tShipEl.textContent = `ค่าส่ง Flash ฿${todayFlashShipTotal.toLocaleString()}`;
       }
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
