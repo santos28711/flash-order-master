@@ -1593,7 +1593,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v26)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v28)</p>
         </div>
       </div>
 
@@ -7379,6 +7379,17 @@
         const locObj = o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: o.postal } : null;
         const cleanAddr = safeSlice(formatFlashAddress(o.addressDetail || o.address, locObj), 300);
 
+        const flashAmt = isCod ? parseCleanInt(o.cod) : parseCleanInt(o.saleAmount);
+        const rawFlashRemark = String(o.remark || o.salesNote || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        let flashRemark = rawFlashRemark;
+        if (flashAmt > 0 && !rawFlashRemark.includes(String(flashAmt))) {
+          const suffix = rawFlashRemark ? ` ${flashAmt}` : `${flashAmt}`;
+          const maxBaseLen = Math.max(0, 80 - Array.from(suffix).length);
+          flashRemark = (rawFlashRemark ? safeSlice(rawFlashRemark, maxBaseLen).trimEnd() : '') + suffix;
+        } else {
+          flashRemark = safeSlice(rawFlashRemark, 80);
+        }
+
         rows.push([
           { type: 's', v: safeSlice(o.orderNumber || '', 64) },
           { type: 's', v: safeSlice((o.name || '').replace(/\r?\n/g, ' '), 50) },
@@ -7405,7 +7416,7 @@
           { type: 's', v: s.docReturn || 'N' },
           { type: 's', v: s.productType || 'Standard' },
           { type: 's', v: s.paymentMethod || 'payment by sender' },
-          { type: 's', v: safeSlice((o.remark || '').replace(/\r?\n/g, ' '), 80) },
+          { type: 's', v: flashRemark },
           '',
           ''
         ]);
@@ -7527,7 +7538,7 @@
 
       const filename = channel === 'myorder'
         ? `MyOrder_${batchId}_${stamp}.xlsx`
-        : `Flash_Printer_${batchId}_${stamp}.xlsx`;
+        : `Flash_Printer_${orders.length}ชิ้น_${batchId}_${stamp}.xlsx`;
 
       downloadBlob(blob, filename);
 
