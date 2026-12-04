@@ -1593,7 +1593,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v25)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v26)</p>
         </div>
       </div>
 
@@ -2497,6 +2497,11 @@
       <!-- Red Re-Export Duplicate Guard -->
       <div id="pfReExportWarn" class="alert-bar danger hidden">
         <span id="pfReExportText"></span>
+      </div>
+
+      <!-- Duplicate Recipient/Phone Warning in Batch -->
+      <div id="pfBatchDupWarn" class="alert-bar warn hidden">
+        <span id="pfBatchDupText"></span>
       </div>
 
       <!-- Explicit Re-Export Confirmation Checkbox (when ALL selected were already exported) -->
@@ -6962,23 +6967,45 @@
         $('pfReExportWarn').classList.add('hidden');
       }
 
-      // Strict Blocking Checks (P2)
+      // Strict Blocking Checks (P2) + MyOrder Rules
       const errors = [];
       const seenOrderNos = new Set();
+      const seenPhones = new Map();
+      const dupNotices = [];
 
       orders.forEach(o => {
         const issues = [];
         if (!o.name || !String(o.name).trim()) issues.push('ไม่มีชื่อผู้รับ');
         const p1 = normalizePhoneDigits(o.phone1);
-        if (p1.length < 9 || p1.length > 10) issues.push(`เบอร์โทรไม่ถูกต้อง (${o.phone1 || 'ว่าง'})`);
+        if (channel === 'myorder') {
+          if (!/^0\d{9}$/.test(p1)) issues.push(`เบอร์โทรต้องมี 10 หลักขึ้นต้นด้วย 0 (${o.phone1 || 'ว่าง'})`);
+        } else {
+          if (p1.length < 9 || p1.length > 10) issues.push(`เบอร์โทรไม่ถูกต้อง (${o.phone1 || 'ว่าง'})`);
+        }
+
+        if (p1.length >= 9) {
+          if (seenPhones.has(p1)) {
+            dupNotices.push(`${o.name || o.orderNumber} (${p1})`);
+          } else {
+            seenPhones.set(p1, o.name || o.orderNumber);
+          }
+        }
 
         const zip = String(o.postal || '').trim();
         if (!/^[1-9]\d{4}$/.test(zip)) issues.push(`รหัสไปรษณีย์ไม่ครบ 5 หลัก (${zip || 'ว่าง'})`);
         if (!o.subdistrict || !o.province) issues.push('ยังไม่ยืนยันตำบล/จังหวัดจากฐานข้อมูลไทย');
 
-        const fullAddr = formatFlashAddress(o.addressDetail || o.address, o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: zip } : null);
+        const locObj = o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: zip } : null;
+        const fullAddr = formatFlashAddress(o.addressDetail || o.address, locObj);
         if (!fullAddr) issues.push('ไม่มีที่อยู่');
         else if (Array.from(fullAddr).length > 300) issues.push('ที่อยู่เกิน 300 ตัวอักษร');
+
+        if (channel === 'myorder') {
+          const cleanMyAddr = sanitizeMyOrderAddress(o.addressDetail || o.address, locObj);
+          if (!cleanMyAddr || !/(\d|หมู่|ม\.)/.test(cleanMyAddr)) {
+            issues.push('ไม่มีเลขที่บ้านหรือหมู่ในช่องที่อยู่ (MyOrder บังคับต้องมี)');
+          }
+        }
 
         if (o.paymentMode === 'COD') {
           const codVal = parseCleanInt(o.cod);
@@ -6996,6 +7023,16 @@
           errors.push({ order: o, issues });
         }
       });
+
+      const dupWarnEl = $('pfBatchDupWarn');
+      if (dupWarnEl) {
+        if (dupNotices.length > 0) {
+          $('pfBatchDupText').textContent = `⚠️ พบเบอร์โทรซ้ำในชุดส่งออกนี้ ${dupNotices.length} รายการ: ${dupNotices.slice(0, 3).join(', ')}${dupNotices.length > 3 ? '...' : ''} — กรุณาตรวจสอบก่อนส่ง`;
+          dupWarnEl.classList.remove('hidden');
+        } else {
+          dupWarnEl.classList.add('hidden');
+        }
+      }
 
       const btnConfirm = $('btnConfirmExport');
       if (errors.length > 0) {
@@ -7061,24 +7098,45 @@
       $('preFlightModal').classList.remove('open');
     }
 
-    // Map arbitrary Thai color to MyOrder's exact 15 valid dropdown colors
-    function mapToMyOrderColor(rawColor) {
-      const c = String(rawColor || '').trim();
-      if (!c) return '';
-      if (MYORDER_VALID_COLORS.includes(c)) return c;
-      const withPrefix = c.startsWith('สี') ? c : ('สี' + c);
-      if (MYORDER_VALID_COLORS.includes(withPrefix)) return withPrefix;
-      const map = [
-        [/ทอง|เหลือง/i, 'สีเหลือง'], [/เงิน|ซิลเวอร์/i, 'สีเงิน'], [/ชมพู|พิงค์|โรส/i, 'สีชมพู'],
-        [/ขาว|ครีม/i, 'สีขาว'], [/ดำ/i, 'สีดำ'], [/แดง|เลือดหมู/i, 'สีแดง'],
-        [/เขียว/i, 'สีเขียว'], [/น้ำเงิน|กรม/i, 'สีน้ำเงิน'], [/ฟ้า/i, 'สีฟ้า'],
-        [/น้ำตาล|กากี/i, 'สีน้ำตาล'], [/เทา/i, 'สีเทา'], [/ม่วง/i, 'สีม่วง'],
-        [/ส้ม/i, 'สีส้ม'], [/โปร่งใส/i, 'สีโปร่งใส'], [/ใส/i, 'สีใส']
-      ];
-      for (const [re, target] of map) {
-        if (re.test(c)) return target;
-      }
-      return '';
+    // Map arbitrary Thai color or Thai birthday color to MyOrder's exact 15 valid dropdown colors (default: สีน้ำตาล)
+    function mapToMyOrderColor(rawColor, fallbackText = '') {
+      const tryMatch = (input) => {
+        const c = String(input || '').trim();
+        if (!c) return '';
+        if (MYORDER_VALID_COLORS.includes(c)) return c;
+        const withPrefix = c.startsWith('สี') ? c : ('สี' + c);
+        if (MYORDER_VALID_COLORS.includes(withPrefix)) return withPrefix;
+        const map = [
+          [/ทอง|เหลือง|วันจันทร์|จันทร์/i, 'สีเหลือง'],
+          [/เงิน|ซิลเวอร์/i, 'สีเงิน'],
+          [/ชมพู|พิงค์|โรส|วันอังคาร|อังคาร/i, 'สีชมพู'],
+          [/ขาว|ครีม/i, 'สีขาว'],
+          [/ดำ/i, 'สีดำ'],
+          [/แดง|เลือดหมู|วันอาทิตย์|อาทิตย์/i, 'สีแดง'],
+          [/เขียว|วันพุธ|พุธ/i, 'สีเขียว'],
+          [/น้ำเงิน|กรม/i, 'สีน้ำเงิน'],
+          [/ฟ้า|วันศุกร์|ศุกร์/i, 'สีฟ้า'],
+          [/น้ำตาล|กากี/i, 'สีน้ำตาล'],
+          [/เทา/i, 'สีเทา'],
+          [/ม่วง|วันเสาร์|เสาร์/i, 'สีม่วง'],
+          [/ส้ม|วันพฤหัส|พฤหัส/i, 'สีส้ม'],
+          [/โปร่งใส/i, 'สีโปร่งใส'],
+          [/ใส/i, 'สีใส']
+        ];
+        for (const [re, target] of map) {
+          if (re.test(c)) return target;
+        }
+        return '';
+      };
+      return tryMatch(rawColor) || tryMatch(fallbackText) || 'สีน้ำตาล';
+    }
+
+    // Sanitize MyOrder Column C address: remove duplicated subdistrict/district/province/zip and strip '-' between house numbers (e.g. 258/11-12 -> 258/11)
+    function sanitizeMyOrderAddress(rawDetail, locObj) {
+      let s = cleanAddressDetail(rawDetail, locObj);
+      s = s.replace(/(\d+(?:\/\d+)?)\s*[-–—]\s*\d+/g, '$1');
+      s = s.replace(/[-–—]+/g, ' ').replace(/\s+/g, ' ').trim();
+      return s;
     }
 
     // Pure-JS CRC32 & ZIP Builder (Zero external CDN dependency)
@@ -7358,21 +7416,32 @@
 
     function buildMyOrderRows(orders) {
       const s = state.settings;
-      const weight = Math.min(50, Math.max(0.01, Number(parseCleanNumber(s.weight || 0.2).toFixed(2))));
-      const len = Math.min(100, Math.max(1, parseCleanInt(s.length || 20)));
-      const wid = Math.min(100, Math.max(1, parseCleanInt(s.width || 14)));
-      const hei = Math.min(100, Math.max(1, parseCleanInt(s.height || 6)));
 
-      // Exact 22 columns, data starts immediately at Row 2
+      // Exact 22 columns, data starts immediately at Row 2 (All cells strictly Text format per MyOrder template)
       const rows = [MYORDER_HEADERS];
 
       orders.forEach(o => {
         const isCod = o.paymentMode === 'COD';
         const firstStruct = (Array.isArray(o.structuredItems) && o.structuredItems[0]) ? o.structuredItems[0] : null;
         const firstPipe = (Array.isArray(o.items) && o.items[0]) ? String(o.items[0]).split('|') : [];
-        const prodName = firstStruct ? firstStruct.name : (firstPipe[0] || o.salesNote || 'สินค้าทั่วไป');
-        const prodForCarrier = o.salesNote || prodName;
-        const mappedColor = mapToMyOrderColor(firstStruct ? firstStruct.color : (firstPipe[2] || ''));
+        const rawRemark = String(o.remark || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        const rawSalesNote = String(o.salesNote || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        const pipeName = (firstPipe[0] && firstPipe[0] !== 'สินค้าทั่วไป') ? firstPipe[0].trim() : '';
+
+        // Col J: ชื่อสินค้า (รุ่นสินค้า)
+        const prodName = (firstStruct && firstStruct.name)
+          ? firstStruct.name.trim()
+          : (pipeName || rawSalesNote || rawRemark || 'สินค้าทั่วไป');
+
+        // Col K: ชื่อสินค้า (สำหรับขนส่ง) — คำสั้นๆ ไม่เกิน 15 ตัวอักษร
+        const carrierClean = prodName.replace(/\([^)]*\)/g, '').replace(/\s+x\d+.*/i, '').trim() || 'สินค้าทั่วไป';
+        const prodForCarrier = safeSlice(carrierClean, 15);
+
+        // Col L: สีสินค้า — แปลงสี/สีประจำวันเกิดให้ตรง Dropdown เท่านั้น (ค่าเริ่มต้น: สีน้ำตาล)
+        const mappedColor = mapToMyOrderColor(
+          firstStruct ? firstStruct.color : (firstPipe[2] || ''),
+          `${rawSalesNote} ${rawRemark}`
+        );
 
         const dt = new Date(o.createdAtMs || Date.now());
         const dd = String(dt.getDate()).padStart(2, '0');
@@ -7381,32 +7450,39 @@
         const hh = String(dt.getHours()).padStart(2, '0');
         const mi = String(dt.getMinutes()).padStart(2, '0');
 
-        const cleanDetail = String(o.addressDetail || o.address || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        const locObj = o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: String(o.postal || '').trim().padStart(5, '0') } : null;
+        const cleanDetail = sanitizeMyOrderAddress(o.addressDetail || o.address || '', locObj);
         const amount = isCod ? parseCleanInt(o.cod) : parseCleanInt(o.saleAmount);
 
+        // Col I: หมายเหตุ — บรรทัดสินค้าและราคาเต็มตามต้นฉบับ
+        const baseRemark = rawRemark || rawSalesNote || prodName;
+        const fullRemark = (amount > 0 && !baseRemark.includes(String(amount)))
+          ? `${baseRemark} ${amount}`
+          : baseRemark;
+
         rows.push([
-          { type: 's', v: safeSlice((o.name || '').replace(/\r?\n/g, ' '), 50) },
-          { type: 's', v: normalizePhoneDigits(o.phone1) },
-          { type: 's', v: cleanDetail },
-          { type: 's', v: o.subdistrict || '' },
-          { type: 's', v: o.district || '' },
-          { type: 's', v: o.province || '' },
-          { type: 's', v: String(o.postal || '').trim().padStart(5, '0') },
-          '',
-          { type: 's', v: safeSlice((o.remark || '').replace(/\r?\n/g, ' '), 80) },
-          { type: 's', v: prodName },
-          { type: 's', v: prodForCarrier },
-          { type: 's', v: mappedColor },
-          { type: 'n', v: wid },
-          { type: 'n', v: len },
-          { type: 'n', v: hei },
-          { type: 'n', v: weight },
-          { type: 's', v: isCod ? 'COD' : 'BANK' },
-          { type: 'n', v: amount },
-          { type: 's', v: isCod ? '' : `${dd}/${mm}/${yyyy}` },
-          { type: 's', v: isCod ? '' : `${hh}.${mi}` },
-          { type: 's', v: isCod ? '' : (s.myOrderReceiver || '') },
-          { type: 's', v: s.myOrderChannel || 'Facebook' }
+          { type: 's', v: safeSlice((o.name || '').replace(/\r?\n/g, ' '), 50) }, // A: ชื่อผู้รับ
+          { type: 's', v: normalizePhoneDigits(o.phone1) },                         // B: เบอร์โทร (10 หลักมี 0 นำหน้า)
+          { type: 's', v: cleanDetail },                                            // C: ที่อยู่ (ตัด "-" ระหว่างเลขที่บ้านแล้ว)
+          { type: 's', v: o.subdistrict || '' },                                    // D: ตำบล
+          { type: 's', v: o.district || '' },                                       // E: อำเภอ
+          { type: 's', v: o.province || '' },                                       // F: จังหวัด
+          { type: 's', v: String(o.postal || '').trim().padStart(5, '0') },         // G: รหัสไปรษณีย์
+          { type: 's', v: '' },                                                     // H: อีเมล
+          { type: 's', v: fullRemark },                                             // I: หมายเหตุ (สินค้า + ราคาเต็ม)
+          { type: 's', v: prodName },                                               // J: ชื่อสินค้า
+          { type: 's', v: prodForCarrier },                                         // K: ชื่อสินค้า (สำหรับขนส่ง ≤ 15 ตัวอักษร)
+          { type: 's', v: mappedColor },                                            // L: สีสินค้า (Dropdown, ค่าเริ่มต้น สีน้ำตาล)
+          { type: 's', v: '1' },                                                    // M: ความกว้าง
+          { type: 's', v: '1' },                                                    // N: ความยาว
+          { type: 's', v: '1' },                                                    // O: ความสูง
+          { type: 's', v: '0.1' },                                                  // P: น้ำหนัก(กก.)
+          { type: 's', v: isCod ? 'COD' : 'BANK' },                                 // Q: ประเภทการชำระ
+          { type: 's', v: String(amount) },                                         // R: จำนวนเงิน (เฉพาะตัวเลข)
+          { type: 's', v: isCod ? '' : `${dd}/${mm}/${yyyy}` },                     // S: วันที่โอนเงิน
+          { type: 's', v: isCod ? '' : `${hh}.${mi}` },                             // T: เวลาที่โอน
+          { type: 's', v: isCod ? '' : (s.myOrderReceiver || '') },                 // U: ผู้รับเงิน
+          { type: 's', v: 'Facebook' }                                              // V: ช่องทางการจำหน่าย
         ]);
       });
 
