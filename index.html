@@ -1002,6 +1002,41 @@
     .stat-cell + .stat-cell {
       border-left: 1px solid var(--border);
     }
+    .stat-cell:nth-child(3n + 1) {
+      border-left: none;
+    }
+    .stat-cell.stat-sub-row {
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+    }
+    .stat-sub-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 1px;
+    }
+    .dot-flash {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--flash-bar);
+      margin-right: 3px;
+      vertical-align: 1px;
+    }
+    .dot-post {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--myorder-bar);
+      margin-right: 3px;
+      vertical-align: 1px;
+    }
     .stat-label {
       font-size: 11px;
       font-weight: 600;
@@ -1593,7 +1628,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v28)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v29)</p>
         </div>
       </div>
 
@@ -1842,11 +1877,11 @@
       <!-- Channel Segmented Switch: Flash Express vs Thailand Post -->
       <div class="queue-channel-row">
         <button type="button" class="cat-main-btn active" data-cat="flash">
-          <span>⚡ Flash Express</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;"><svg class="post-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6.5L9.5 22l10-12h-6.5L13.5 2z" fill="#F59E0B"/></svg> Flash Express</span>
           <span id="catCntFlash" class="count-pill">0</span>
         </button>
         <button type="button" class="cat-remote-btn" data-cat="myorder" title="หมวดส่งไปรษณีย์ไทย / พื้นที่ห่างไกล (MyOrder)">
-          <span style="display:inline-flex; align-items:center; gap:5px;"><svg class="post-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="3.5" width="21" height="17" rx="3.5" fill="#DC2626"/><path d="M3.5 6.5L12 13l8.5-6.5" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 17.5l5.2-4.8M20.5 17.5l-5.2-4.8" fill="none" stroke="#FCA5A5" stroke-width="1.6" stroke-linecap="round"/></svg> ไปรษณีย์ไทย</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;"><svg class="post-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="2,6 13,6 11,11.5" fill="#1E3A8A"/><polygon points="13,6 22,6 12,11.5" fill="#DC2626"/><polygon points="2,6 11,11.5 13.5,19" fill="#9CA3AF"/><polygon points="22,6 12,11.5 13.5,19" fill="#D1D5DB"/></svg> ไปรษณีย์ไทย</span>
           <span id="catCntMyOrder" class="count-pill">0</span>
         </button>
       </div>
@@ -1881,14 +1916,18 @@
           <span class="stat-label">ยอดโอนแล้ว</span>
           <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
         </div>
-        <div style="grid-column: 1 / -1; border-top: 1px solid var(--border); background: var(--bg); padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-            <span style="font-weight: 700; color: var(--text-secondary);">📅 วันนี้ (00:00–23:59 รวม Flash+ปณ.)</span>
-            <span id="kpiToday24h" class="tnum" style="font-weight: 700; color: var(--text);">0 ออเดอร์ · ฿0</span>
-          </div>
-          <div style="display: flex; justify-content: flex-end;">
-            <span id="kpiTodayFlashShip" class="tnum" style="font-weight: 700; color: var(--cod);">ค่าส่ง Flash ฿0</span>
-          </div>
+        <div class="stat-cell stat-sub-row">
+          <span class="stat-label">ออเดอร์วันนี้</span>
+          <span class="stat-val" id="kpiTodayCount">0</span>
+          <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
+        </div>
+        <div class="stat-cell stat-sub-row">
+          <span class="stat-label">ยอดขายวันนี้</span>
+          <span class="stat-val" id="kpiTodaySales">฿0</span>
+        </div>
+        <div class="stat-cell stat-sub-row">
+          <span class="stat-label">ค่าส่ง Flash</span>
+          <span class="stat-val" id="kpiTodayFlashShip" style="color:var(--cod);">฿0</span>
         </div>
       </div>
 
@@ -4623,48 +4662,14 @@
       }
       work = work.replace(/(?:รหัสไปรษณีย์|ไปรษณีย์|รหัส\s*ป\.?\s*ณ\.?|ป\.?\s*ณ\.?)\s*[:=\-]*\s*/gi, ' ');
 
-      // 3. Payment & Candidate Amounts
-      const hasCod = /(ปลายทาง|cod|เก็บเงินปลายทาง|เก็บปลายทาง)/i.test(text);
-      const hasPaid = /(โอนแล้ว|โอนเงินแล้ว|จ่ายแล้ว|ชำระแล้ว)/i.test(text) && !hasCod;
-
-      const candidateAmounts = [];
-      const amtRegexes = [
-        /(?:ปลายทาง|cod|เก็บเงินปลายทาง|ยอดรวม|ยอดชำระ|ยอด|ราคา|โอนแล้ว|โอน)\s*[:=]?\s*([\d,]{2,6})(?:\s*บาท|บ\.?)?/gi,
-        /\b([\d,]{2,6})\s*(?:บาท|บ\.|ปลายทาง|cod)/gi
-      ];
-      for (const re of amtRegexes) {
-        let am;
-        while ((am = re.exec(text)) !== null) {
-          const val = parseCleanInt(am[1]);
-          if (val >= 10 && val <= 50000 && String(val) !== zip && !candidateAmounts.includes(val)) {
-            candidateAmounts.push(val);
-          }
-        }
-      }
-
-      if (hasPaid) setPaymentMode('PAID', false);
-      else if (hasCod || candidateAmounts.length > 0) setPaymentMode('COD', false);
-
-      if (candidateAmounts.length > 0) {
-        state.manualBaseAmount = candidateAmounts[0];
-        state.amountLockedManual = true;
-        recalcAmount(false);
-        if (candidateAmounts.length > 1) {
-          $('amountChips').innerHTML = candidateAmounts.map(a =>
-            `<button type="button" class="chip-btn accent-cod tnum" data-amt-chip="${a}">฿${a.toLocaleString()}</button>`
-          ).join('');
-          $('amountChipBox').classList.remove('hidden');
-        } else {
-          $('amountChipBox').classList.add('hidden');
-        }
-      } else {
-        state.amountLockedManual = false;
-        $('amountChipBox').classList.add('hidden');
-      }
+      // 3. Fail-Safe: Do NOT auto-fill COD/amount from chat text (prevents phone/house digits from becoming COD).
+      //    Only strip payment/price noise words from `work` so they do not pollute the address field.
+      state.amountLockedManual = false;
+      $('amountChipBox').classList.add('hidden');
 
       work = work
-        .replace(/(?:เก็บเงินปลายทาง|เก็บปลายทาง|ปลายทาง|cod|โอนแล้ว|โอนเงินแล้ว|ยอดรวม|ยอดชำระ|ยอด)\s*[:=]?\s*[\d,]*\s*(?:บาท|บ\.?)?/gi, ' ')
-        .replace(/\b[\d,]{2,6}\s*(?:บาท|บ\.)/gi, ' ');
+        .replace(/(?:เก็บเงินปลายทาง|เก็บปลายทาง|ปลายทาง|cod|โอนแล้ว|โอนเงินแล้ว|ยอดรวม|ยอดชำระ|ยอด)[ \t]*[:=]?[ \t]*[\d,]*[ \t]*(?:บาท|บ\.?)?/gi, ' ')
+        .replace(/\b[\d,]{2,6}[ \t]*(?:บาท|บ\.)/gi, ' ');
 
       // 4. Location Extraction — Stage A: Explicit Thai Prefixes (non-greedy, handles glued text & multiple dots like ต..)
       const subM = work.match(/(?:ตำบล|แขวง|ต\.+)\s*([ก-๙a-zA-Z.-]+?)(?=\s|(?:อำเภอ|เขต|อ\.+|จังหวัด|จ\.+|\d|$))/);
@@ -6424,16 +6429,19 @@
       const todayFlashCnt = todayFlashOrders.length;
       const todayMyOrderCnt = todayOrders.filter(o => o.routeChannel === 'myorder').length;
       const todayTotalAmt = todayOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : (o.saleAmount || 0)), 0);
-      const t24El = $('kpiToday24h');
-      if (t24El) {
-        t24El.textContent = `${todayOrders.length} ออเดอร์ (⚡${todayFlashCnt} / 📮${todayMyOrderCnt}) · ฿${todayTotalAmt.toLocaleString()}`;
-      }
       const todayFlashCodAmt = todayFlashOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
       const todayFlashShipTotal = Math.round((todayFlashCnt * 17) + (todayFlashCodAmt * 0.015));
-      const tShipEl = $('kpiTodayFlashShip');
-      if (tShipEl) {
-        tShipEl.textContent = `ค่าส่ง Flash ฿${todayFlashShipTotal.toLocaleString()}`;
+
+      const tCntEl = $('kpiTodayCount');
+      if (tCntEl) tCntEl.textContent = String(todayOrders.length);
+      const tSplitEl = $('kpiTodaySplit');
+      if (tSplitEl) {
+        tSplitEl.innerHTML = `<span><i class="dot-flash"></i>${todayFlashCnt}</span><span><i class="dot-post"></i>${todayMyOrderCnt}</span>`;
       }
+      const tSalesEl = $('kpiTodaySales');
+      if (tSalesEl) tSalesEl.textContent = `฿${todayTotalAmt.toLocaleString()}`;
+      const tShipEl = $('kpiTodayFlashShip');
+      if (tShipEl) tShipEl.textContent = `฿${todayFlashShipTotal.toLocaleString()}`;
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
         : (state.activeCategory === 'all' ? 'ทุกช่องทาง' : (isTrash ? 'ถังขยะ' : '⚡ Flash Express'));
