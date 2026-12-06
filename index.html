@@ -1635,7 +1635,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v30)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v31)</p>
         </div>
       </div>
 
@@ -5724,9 +5724,46 @@
       `).join('');
     }
 
+    function formatCompactItemsNote(itemsArr) {
+      if (!Array.isArray(itemsArr) || itemsArr.length === 0) return '';
+      const groups = [];
+      const groupMap = new Map();
+      itemsArr.forEach(it => {
+        if (!it || !it.name) return;
+        const name = String(it.name).trim();
+        const color = String(it.color || '').trim();
+        const qty = Math.max(1, parseCleanInt(it.qty) || 1);
+        let g = groupMap.get(name);
+        if (!g) {
+          g = { name, colored: [], plainQty: 0 };
+          groupMap.set(name, g);
+          groups.push(g);
+        }
+        if (color) {
+          const ex = g.colored.find(c => c.color === color);
+          if (ex) ex.qty += qty;
+          else g.colored.push({ color, qty });
+        } else {
+          g.plainQty += qty;
+        }
+      });
+
+      return groups.map(g => {
+        const parts = [];
+        if (g.colored.length > 0) {
+          const cStr = g.colored.map(c => c.qty > 1 ? `${c.color}x${c.qty}` : c.color).join(',');
+          parts.push(`${g.name}(${cStr})`);
+        }
+        if (g.plainQty > 0) {
+          parts.push(g.plainQty > 1 ? `${g.name} x${g.plainQty}` : g.name);
+        }
+        return parts.join(', ');
+      }).filter(Boolean).join(', ');
+    }
+
     function syncRemarkFromItems() {
       if (!state.settings.autoRemark) return;
-      const txt = state.formItems.map(it => `${it.name}${it.color ? `(${it.color})` : ''} x${it.qty}`).join(', ');
+      const txt = formatCompactItemsNote(state.formItems);
       $('fRemark').value = safeSlice(txt, 80);
       updateCounters();
     }
@@ -6146,7 +6183,7 @@
             itemsFormatted = [defCod];
           }
           const salesNote = state.formItems.length > 0
-            ? state.formItems.map(it => `${it.name}${it.color ? `(${it.color})` : ''} x${it.qty}`).join(', ')
+            ? formatCompactItemsNote(state.formItems)
             : remark;
           const isMyOrder = state.mainZoneInfo.isRemote && !state.mainZoneOverrideNormal;
           const routeChannel = isMyOrder ? 'myorder' : 'flash';
@@ -7397,7 +7434,21 @@
         const cleanAddr = safeSlice(formatFlashAddress(o.addressDetail || o.address, locObj), 300);
 
         const flashAmt = isCod ? parseCleanInt(o.cod) : parseCleanInt(o.saleAmount);
-        const rawFlashRemark = String(o.remark || o.salesNote || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        let rawFlashRemark = String(o.remark || o.salesNote || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+        if (Array.isArray(o.structuredItems) && o.structuredItems.length > 0) {
+          const compactFromStruct = formatCompactItemsNote(o.structuredItems);
+          const oldVerbose = o.structuredItems.map(it => `${it.name}${it.color ? `(${it.color})` : ''} x${it.qty}`).join(', ');
+          const oldVerboseTrunc = safeSlice(oldVerbose, 80).trim();
+          if (
+            compactFromStruct &&
+            (!rawFlashRemark ||
+              rawFlashRemark === oldVerbose ||
+              rawFlashRemark === oldVerboseTrunc ||
+              (o.salesNote && rawFlashRemark === safeSlice(o.salesNote, 80).trim()))
+          ) {
+            rawFlashRemark = compactFromStruct;
+          }
+        }
         let flashRemark = rawFlashRemark;
         if (flashAmt > 0 && !rawFlashRemark.includes(String(flashAmt))) {
           const suffix = rawFlashRemark ? ` ${flashAmt}` : `${flashAmt}`;
