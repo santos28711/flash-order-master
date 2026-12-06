@@ -1009,32 +1009,39 @@
       background: var(--bg);
       border-top: 1px solid var(--border);
     }
+    .stat-val-inline {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      min-width: 0;
+    }
     .stat-sub-meta {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      font-size: 11px;
+      gap: 5px;
+      font-size: 10.5px;
       font-weight: 600;
       color: var(--text-secondary);
       font-variant-numeric: tabular-nums;
-      margin-top: 1px;
+      white-space: nowrap;
     }
     .dot-flash {
       display: inline-block;
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: var(--flash-bar);
-      margin-right: 3px;
+      margin-right: 2px;
       vertical-align: 1px;
     }
     .dot-post {
       display: inline-block;
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: var(--myorder-bar);
-      margin-right: 3px;
+      margin-right: 2px;
       vertical-align: 1px;
     }
     .stat-label {
@@ -1628,7 +1635,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v29)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v30)</p>
         </div>
       </div>
 
@@ -1918,8 +1925,10 @@
         </div>
         <div class="stat-cell stat-sub-row">
           <span class="stat-label">ออเดอร์วันนี้</span>
-          <span class="stat-val" id="kpiTodayCount">0</span>
-          <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
+          <div class="stat-val-inline">
+            <span class="stat-val" id="kpiTodayCount">0</span>
+            <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
+          </div>
         </div>
         <div class="stat-cell stat-sub-row">
           <span class="stat-label">ยอดขายวันนี้</span>
