@@ -1635,7 +1635,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v32)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v33)</p>
         </div>
       </div>
 
@@ -3199,19 +3199,66 @@
       return ok;
     }
 
+    // Fixed Thailand Timezone (Asia/Bangkok = UTC+7, no DST) regardless of device travel location
+    const TH_OFFSET_MS = 7 * 3600 * 1000;
+    const TH_MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+    function getThaiParts(ms = Date.now()) {
+      const ts = Number(ms);
+      const safeTs = Number.isFinite(ts) ? ts : Date.now();
+      const d = new Date(safeTs + TH_OFFSET_MS);
+      const year = d.getUTCFullYear();
+      const month = d.getUTCMonth() + 1;
+      const day = d.getUTCDate();
+      const hour = d.getUTCHours();
+      const minute = d.getUTCMinutes();
+      const second = d.getUTCSeconds();
+      const yy = String(year).slice(-2);
+      const mm = String(month).padStart(2, '0');
+      const dd = String(day).padStart(2, '0');
+      const hh = String(hour).padStart(2, '0');
+      const mi = String(minute).padStart(2, '0');
+      const ss = String(second).padStart(2, '0');
+      return {
+        year, month, day, hour, minute, second,
+        yy, mm, dd, hh, mi, ss,
+        ymd: `${year}-${mm}-${dd}`
+      };
+    }
+
+    function getThaiDayStartMs(ms = Date.now()) {
+      const p = getThaiParts(ms);
+      return Date.UTC(p.year, p.month - 1, p.day, 0, 0, 0, 0) - TH_OFFSET_MS;
+    }
+
+    function getThaiDayEndMs(ms = Date.now()) {
+      const p = getThaiParts(ms);
+      return Date.UTC(p.year, p.month - 1, p.day, 23, 59, 59, 999) - TH_OFFSET_MS;
+    }
+
+    function parseThaiYmdStartMs(ymd) {
+      const parts = String(ymd || '').trim().split('-');
+      if (parts.length !== 3) return 0;
+      return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 0, 0, 0, 0) - TH_OFFSET_MS;
+    }
+
+    function parseThaiYmdEndMs(ymd) {
+      const parts = String(ymd || '').trim().split('-');
+      if (parts.length !== 3) return Infinity;
+      return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 23, 59, 59, 999) - TH_OFFSET_MS;
+    }
+
     function formatOrderTime(ms) {
       const ts = Number(ms);
       if (!ts || !Number.isFinite(ts)) return '';
-      const d = new Date(ts);
-      const now = new Date();
-      const hhmm = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
-      const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      const startOrder = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const p = getThaiParts(ts);
+      const hhmm = `${p.hh}:${p.mi}`;
+      const startToday = getThaiDayStartMs(Date.now());
+      const startOrder = getThaiDayStartMs(ts);
       const diffDays = Math.round((startToday - startOrder) / 86400000);
       if (diffDays === 0) return `วันนี้ ${hhmm}`;
       if (diffDays === 1) return `เมื่อวาน ${hhmm}`;
-      const dm = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
-      return `${dm} ${hhmm}`;
+      return `${p.day} ${TH_MONTHS_SHORT[p.month - 1]} ${hhmm}`;
     }
 
     // Parse either strict JSON or raw JS snippet copied from Firebase Console
@@ -3601,7 +3648,7 @@
       $('statIdbCount').textContent = String(state.ordersMap.size);
       $('statOutboxCount').textContent = hasFb ? String(dirtyCount) : '-';
       $('statLastBackup').textContent = state.meta.lastBackupAt
-        ? new Date(state.meta.lastBackupAt).toLocaleDateString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+        ? (() => { const p = getThaiParts(state.meta.lastBackupAt); return `${p.dd} ${TH_MONTHS_SHORT[p.month - 1]} ${p.hh}:${p.mi}`; })()
         : 'ยังไม่เคย';
 
       if (!hasFb) {
@@ -5045,7 +5092,8 @@
 
       const liveHint = $('pasteLiveHint');
       if (liveHint) {
-        const hhmmss = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+        const p = getThaiParts();
+        const hhmmss = `${p.hh}:${p.mi}:${p.ss}`;
         liveHint.textContent = `✓ แยกข้อมูลอัตโนมัติแล้ว (${hhmmss})`;
         liveHint.style.color = 'var(--paid)';
       }
@@ -5092,7 +5140,8 @@
         return;
       }
       const latest = matches[0];
-      const dt = new Date(latest.createdAtMs).toLocaleString('th-TH', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const lp = getThaiParts(latest.createdAtMs);
+      const dt = `${lp.dd} ${TH_MONTHS_SHORT[lp.month - 1]} ${lp.hh}:${lp.mi}`;
       const amt = latest.paymentMode === 'COD' ? `COD ฿${(latest.cod || 0).toLocaleString()}` : `โอน ฿${(latest.saleAmount || 0).toLocaleString()}`;
       $('dupPhoneText').textContent = `⚠️ เบอร์นี้มีออเดอร์ ${latest.orderNumber} แล้ว (${dt} • ${amt}) — ระวังวางแชทซ้ำหรือรวมกล่อง`;
       box.classList.remove('hidden');
@@ -5543,11 +5592,8 @@
     function formatLogDateTime(ms) {
       const ts = Number(ms);
       if (!ts) return '-';
-      const d = new Date(ts);
-      return d.toLocaleString('th-TH', {
-        day: '2-digit', month: '2-digit', year: '2-digit',
-        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-      });
+      const p = getThaiParts(ts);
+      return `${p.dd}/${p.mm}/${p.yy} ${p.hh}:${p.mi}:${p.ss}`;
     }
 
     function renderAuditLogs() {
@@ -5607,8 +5653,8 @@
       ].map(csvEsc).join(','));
       const bom = '\uFEFF';
       const blob = new Blob([bom + header + '\n' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const d = new Date();
-      const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+      const p = getThaiParts();
+      const stamp = `${p.year}${p.mm}${p.dd}`;
       downloadBlob(blob, `FlashOrderMaster_AuditLog_${stamp}.csv`);
       showToast(`ส่งออกประวัติ ${logs.length} รายการเป็น CSV แล้ว`, 'success');
     }
@@ -5629,10 +5675,7 @@
     }
 
     function generateOrderNumber(extraUsedSet = null) {
-      const now = new Date();
-      const yy = String(now.getFullYear()).slice(-2);
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
+      const { yy, mm, dd } = getThaiParts();
       const prefix = (state.settings.orderPrefix || 'FB').trim().toUpperCase();
       const userTag = (state.currentUser && state.currentUser.tag)
         ? String(state.currentUser.tag).trim().toUpperCase()
@@ -6346,23 +6389,21 @@
       if (mode === 'custom') {
         const fromStr = (state.queueDateFrom || '').trim();
         const toStr = (state.queueDateTo || '').trim();
-        const fromMs = fromStr ? new Date(fromStr + 'T00:00:00').getTime() : 0;
-        const toMs = toStr ? new Date(toStr + 'T23:59:59.999').getTime() : Infinity;
+        const fromMs = fromStr ? parseThaiYmdStartMs(fromStr) : 0;
+        const toMs = toStr ? parseThaiYmdEndMs(toStr) : Infinity;
         return { fromMs, toMs };
       }
       const days = Math.max(1, parseCleanInt(mode) || 3);
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      start.setDate(start.getDate() - (days - 1));
-      return { fromMs: start.getTime(), toMs: Infinity };
+      const fromMs = getThaiDayStartMs() - ((days - 1) * 86400000);
+      return { fromMs, toMs: Infinity };
     }
 
     function formatThaiShortDate(ymd) {
       if (!ymd) return '...';
       const parts = ymd.split('-');
       if (parts.length !== 3) return ymd;
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' });
+      const mIdx = Math.max(0, Math.min(11, Number(parts[1]) - 1));
+      return `${Number(parts[2])} ${TH_MONTHS_SHORT[mIdx]} ${String(parts[0]).slice(-2)}`;
     }
 
     function updateQueueDateUI() {
@@ -6506,9 +6547,9 @@
       $('kpiCod').textContent = `฿${kCod.toLocaleString()}`;
       $('kpiPaid').textContent = `฿${kPaid.toLocaleString()}`;
 
-      const nowObj = new Date();
-      const todayStartMs = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate(), 0, 0, 0, 0).getTime();
-      const todayEndMs = new Date(nowObj.getFullYear(), nowObj.getMonth(), nowObj.getDate(), 23, 59, 59, 999).getTime();
+      const nowMs = Date.now();
+      const todayStartMs = getThaiDayStartMs(nowMs);
+      const todayEndMs = getThaiDayEndMs(nowMs);
       const todayOrders = activeAll.filter(o => {
         const ts = Number(o.createdAtMs) || 0;
         return ts >= todayStartMs && ts <= todayEndMs;
@@ -7614,12 +7655,7 @@
           `${rawSalesNote} ${rawRemark}`
         );
 
-        const dt = new Date(o.createdAtMs || Date.now());
-        const dd = String(dt.getDate()).padStart(2, '0');
-        const mm = String(dt.getMonth() + 1).padStart(2, '0');
-        const yyyy = dt.getFullYear();
-        const hh = String(dt.getHours()).padStart(2, '0');
-        const mi = String(dt.getMinutes()).padStart(2, '0');
+        const { dd, mm, year: yyyy, hh, mi } = getThaiParts(o.createdAtMs || Date.now());
 
         const locObj = o.subdistrict ? { d: o.subdistrict, a: o.district, p: o.province, z: String(o.postal || '').trim().padStart(5, '0') } : null;
         const cleanDetail = sanitizeMyOrderAddress(o.addressDetail || o.address || '', locObj);
@@ -7672,10 +7708,10 @@
     }
 
     function getNextBatchId() {
-      const todayStr = new Date().toDateString();
+      const todayYmd = getThaiParts().ymd;
       const batchSet = new Set();
       state.ordersMap.forEach(o => {
-        if (o.exportedAt && new Date(o.exportedAt).toDateString() === todayStr && o.exportBatchId) {
+        if (o.exportedAt && getThaiParts(o.exportedAt).ymd === todayYmd && o.exportBatchId) {
           batchSet.add(o.exportBatchId);
         }
       });
@@ -7688,8 +7724,8 @@
       closePreFlightModal();
       if (orders.length === 0) return;
 
-      const now = new Date();
-      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+      const p = getThaiParts();
+      const stamp = `${p.year}${p.mm}${p.dd}_${p.hh}${p.mi}`;
       const batchId = getNextBatchId();
 
       const blob = channel === 'myorder'
@@ -7833,7 +7869,7 @@
 
       const totalCod = target.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
       const totalPaid = target.reduce((s, o) => s + (o.paymentMode === 'PAID' ? (o.saleAmount || 0) : 0), 0);
-      const nowStr = new Date().toLocaleString('th-TH');
+      const nowStr = `${formatLogDateTime(Date.now())} (เวลาไทย)`;
 
       $('printArea').innerHTML = `
         <div style="margin-bottom:12px;">
@@ -8092,25 +8128,24 @@
       showToast('บันทึกฐานข้อมูลพื้นที่ห่างไกล (กรอง 2 ชั้น: รหัสไปรษณีย์ → ตำบล) แล้ว', 'success');
     }
 
-    // --- Sales Report Export (Date Range CSV / XLSX) ---
-    function toLocalYmd(d) {
-      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    // --- Sales Report Export (Date Range CSV / XLSX - Fixed Thailand UTC+7) ---
+    function toLocalYmd(dOrMs) {
+      const ms = dOrMs instanceof Date ? dOrMs.getTime() : Number(dOrMs);
+      return getThaiParts(ms).ymd;
     }
 
     function setSalesReportRange(preset) {
-      const now = new Date();
-      const todayStr = toLocalYmd(now);
+      const nowMs = Date.now();
+      const p = getThaiParts(nowMs);
+      const todayStr = p.ymd;
       if (preset === 'today') {
         $('repDateFrom').value = todayStr;
         $('repDateTo').value = todayStr;
       } else if (preset === '7d') {
-        const d = new Date(now);
-        d.setDate(d.getDate() - 6);
-        $('repDateFrom').value = toLocalYmd(d);
+        $('repDateFrom').value = getThaiParts(nowMs - 6 * 86400000).ymd;
         $('repDateTo').value = todayStr;
       } else if (preset === 'month') {
-        const d = new Date(now.getFullYear(), now.getMonth(), 1);
-        $('repDateFrom').value = toLocalYmd(d);
+        $('repDateFrom').value = `${p.year}-${p.mm}-01`;
         $('repDateTo').value = todayStr;
       } else {
         $('repDateFrom').value = '';
@@ -8122,8 +8157,8 @@
     function getSalesReportOrders() {
       const fromVal = ($('repDateFrom') ? $('repDateFrom').value : '').trim();
       const toVal = ($('repDateTo') ? $('repDateTo').value : '').trim();
-      const fromMs = fromVal ? new Date(fromVal + 'T00:00:00').getTime() : 0;
-      const toMs = toVal ? new Date(toVal + 'T23:59:59.999').getTime() : Infinity;
+      const fromMs = fromVal ? parseThaiYmdStartMs(fromVal) : 0;
+      const toMs = toVal ? parseThaiYmdEndMs(toVal) : Infinity;
 
       return getAllOrdersSorted().filter(o => {
         if (o.deleted) return false;
@@ -8220,8 +8255,8 @@
         orders: getAllOrdersSorted().map(stripLocalMeta)
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const dt = new Date();
-      const stamp = `${dt.getFullYear()}${String(dt.getMonth() + 1).padStart(2, '0')}${String(dt.getDate()).padStart(2, '0')}`;
+      const bp = getThaiParts();
+      const stamp = `${bp.year}${bp.mm}${bp.dd}`;
       downloadBlob(blob, `FlashOrderMaster_Backup_${stamp}.json`);
       state.meta.lastBackupAt = Date.now();
       lsSet(LS.META, JSON.stringify(state.meta));
@@ -8881,10 +8916,9 @@
           const mode = btn.dataset.qDays;
           state.queueDateMode = mode;
           if (mode === 'custom' && !state.queueDateFrom && !state.queueDateTo) {
-            const todayStr = toLocalYmd(new Date());
-            const d3 = new Date();
-            d3.setDate(d3.getDate() - 2);
-            state.queueDateFrom = toLocalYmd(d3);
+            const nowMs = Date.now();
+            const todayStr = getThaiParts(nowMs).ymd;
+            state.queueDateFrom = getThaiParts(nowMs - 2 * 86400000).ymd;
             state.queueDateTo = todayStr;
             $('qDateFrom').value = state.queueDateFrom;
             $('qDateTo').value = state.queueDateTo;
