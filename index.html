@@ -1635,7 +1635,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v31)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v32)</p>
         </div>
       </div>
 
@@ -2560,7 +2560,12 @@
 
       <!-- Blocking Errors List -->
       <div id="pfErrorsWrap" class="stack-8 hidden">
-        <div style="font-size:13px; font-weight:700; color:var(--danger);">❌ พบข้อผิดพลาดที่ต้องแก้ไขก่อนสร้างไฟล์:</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div style="font-size:13px; font-weight:700; color:var(--danger);">❌ พบข้อผิดพลาดที่ต้องแก้ไขก่อนสร้างไฟล์:</div>
+          <button type="button" id="btnAutoFixDupOrderNos" class="btn btn-flash hidden" style="min-height:36px; padding:0 12px; font-size:12px;">
+            แก้เลขซ้ำอัตโนมัติ
+          </button>
+        </div>
         <div id="pfErrorList" class="stack-8" style="max-height:240px; overflow-y:auto;"></div>
       </div>
 
@@ -3836,6 +3841,10 @@
 
       if (toSave.length > 0) idbPutOrdersBulk(toSave);
       if (changed) {
+        const fNoEl = $('fOrderNo');
+        if (fNoEl && document.activeElement !== fNoEl && fNoEl.value.trim() && isOrderNumberTaken(fNoEl.value.trim())) {
+          fNoEl.value = generateOrderNumber();
+        }
         updateSyncPillUI();
         scheduleQueueRender();
       }
@@ -5607,24 +5616,52 @@
     // =========================================================================
     // 9. COLLISION-FREE ORDER NUMBER (P4) & ENTRY FORM LOGIC
     // =========================================================================
-    function generateOrderNumber() {
+    function isOrderNumberTaken(orderNo, excludeId = '', extraUsedSet = null) {
+      const target = String(orderNo || '').trim().toUpperCase();
+      if (!target) return true;
+      if (extraUsedSet && extraUsedSet.has(target)) return true;
+      for (const o of state.ordersMap.values()) {
+        if (!o || o.deleted) continue;
+        if (excludeId && o.id === excludeId) continue;
+        if (String(o.orderNumber || '').trim().toUpperCase() === target) return true;
+      }
+      return false;
+    }
+
+    function generateOrderNumber(extraUsedSet = null) {
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const dd = String(now.getDate()).padStart(2, '0');
       const prefix = (state.settings.orderPrefix || 'FB').trim().toUpperCase();
-      const tag = (state.currentUser && state.currentUser.tag) ? state.currentUser.tag : (state.deviceTag || 'M');
-      const head = `${prefix}${yy}${mm}${dd}-${tag}`;
+      const userTag = (state.currentUser && state.currentUser.tag)
+        ? String(state.currentUser.tag).trim().toUpperCase()
+        : '';
+      const devTag = String(state.deviceTag || 'M').trim().toUpperCase();
+      const combinedTag = userTag
+        ? (userTag.endsWith(devTag) ? userTag : `${userTag}${devTag}`)
+        : devTag;
+      const head = `${prefix}${yy}${mm}${dd}-${combinedTag}`;
 
       let maxSeq = 0;
-      state.ordersMap.forEach(o => {
-        const no = String(o.orderNumber || '');
+      const scanNo = (rawNo) => {
+        const no = String(rawNo || '').trim().toUpperCase();
         if (no.startsWith(head)) {
           const tail = parseInt(no.slice(head.length), 10);
           if (!isNaN(tail) && tail > maxSeq) maxSeq = tail;
         }
-      });
-      return `${head}${String(maxSeq + 1).padStart(3, '0')}`;
+      };
+      state.ordersMap.forEach(o => scanNo(o.orderNumber));
+      if (extraUsedSet) extraUsedSet.forEach(no => scanNo(no));
+
+      let candidate = `${head}${String(maxSeq + 1).padStart(3, '0')}`;
+      let guard = 0;
+      while (isOrderNumberTaken(candidate, '', extraUsedSet) && guard < 9999) {
+        maxSeq++;
+        candidate = `${head}${String(maxSeq + 1).padStart(3, '0')}`;
+        guard++;
+      }
+      return candidate;
     }
 
     function renderPresetChips() {
@@ -6132,7 +6169,11 @@
         const phone2 = normalizePhoneDigits($('fPhone2').value);
         const fbName = $('fFbName').value.trim();
         const addrDetail = $('fAddrDetail').value.trim();
-        const orderNumber = $('fOrderNo').value.trim() || generateOrderNumber();
+        let orderNumber = $('fOrderNo').value.trim() || generateOrderNumber();
+        if (isOrderNumberTaken(orderNumber)) {
+          orderNumber = generateOrderNumber();
+          $('fOrderNo').value = orderNumber;
+        }
         const remark = safeSlice($('fRemark').value.trim(), 80);
 
         if (!name) { $('fName').focus(); return showToast('กรุณากรอกชื่อผู้รับ', 'error'); }
@@ -6189,9 +6230,10 @@
           const routeChannel = isMyOrder ? 'myorder' : 'flash';
           const now = Date.now();
 
+          const finalOrderNumber = isOrderNumberTaken(orderNumber) ? generateOrderNumber() : orderNumber;
           const order = normalizeOrder({
             id: 'ord_' + now + '_' + Math.random().toString(36).slice(2, 7),
-            orderNumber,
+            orderNumber: finalOrderNumber,
             name,
             phone1,
             phone2,
@@ -7024,6 +7066,7 @@
       // Strict Blocking Checks (P2) + MyOrder Rules
       const errors = [];
       const seenOrderNos = new Set();
+      const dupOrderNoIds = [];
       const seenPhones = new Map();
       const dupNotices = [];
 
@@ -7068,10 +7111,12 @@
           }
         }
 
-        if (seenOrderNos.has(o.orderNumber)) {
+        const normOrderNo = String(o.orderNumber || '').trim().toUpperCase();
+        if (seenOrderNos.has(normOrderNo)) {
           issues.push(`เลขออเดอร์ซ้ำในชุดนี้ (${o.orderNumber})`);
+          dupOrderNoIds.push(o.id);
         }
-        seenOrderNos.add(o.orderNumber);
+        seenOrderNos.add(normOrderNo);
 
         if (issues.length > 0) {
           errors.push({ order: o, issues });
@@ -7085,6 +7130,17 @@
           dupWarnEl.classList.remove('hidden');
         } else {
           dupWarnEl.classList.add('hidden');
+        }
+      }
+
+      state.preFlightDupOrderIds = dupOrderNoIds;
+      const btnFixDups = $('btnAutoFixDupOrderNos');
+      if (btnFixDups) {
+        if (dupOrderNoIds.length > 0) {
+          btnFixDups.textContent = `แก้เลขซ้ำอัตโนมัติ (${dupOrderNoIds.length})`;
+          btnFixDups.classList.remove('hidden');
+        } else {
+          btnFixDups.classList.add('hidden');
         }
       }
 
@@ -7150,6 +7206,42 @@
 
     function closePreFlightModal() {
       $('preFlightModal').classList.remove('open');
+    }
+
+    async function fixDuplicateOrderNumbersInPreFlight() {
+      const ids = Array.isArray(state.preFlightDupOrderIds) ? [...state.preFlightDupOrderIds] : [];
+      if (ids.length === 0) return;
+      const btn = $('btnAutoFixDupOrderNos');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังแก้เลขซ้ำ...';
+      }
+      try {
+        const reserved = new Set();
+        let fixedCount = 0;
+        for (const id of ids) {
+          const o = state.ordersMap.get(id);
+          if (!o || o.deleted) continue;
+          const oldNo = o.orderNumber;
+          const newNo = generateOrderNumber(reserved);
+          reserved.add(newNo.toUpperCase());
+          const updated = { ...o, orderNumber: newNo };
+          await persistOrderChange(updated, { orderNumber: newNo });
+          recordAuditLog('edit', updated, `รันเลขออเดอร์ใหม่แก้เลขซ้ำ "${updated.name}"`, [`เลขออเดอร์: ${oldNo} → ${newNo}`]);
+          fixedCount++;
+        }
+        const fNoEl = $('fOrderNo');
+        if (fNoEl && fNoEl.value.trim() && isOrderNumberTaken(fNoEl.value.trim())) {
+          fNoEl.value = generateOrderNumber();
+        }
+        showToast(`แก้เลขออเดอร์ซ้ำ ${fixedCount} รายการเรียบร้อย`, 'success');
+        openPreFlightModal(state.preFlightChannel);
+      } catch (err) {
+        console.error(err);
+        showToast('เกิดข้อผิดพลาดในการแก้เลขออเดอร์ซ้ำ', 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     // Map arbitrary Thai color or Thai birthday color to MyOrder's exact 15 valid dropdown colors (default: สีน้ำตาล)
@@ -8982,6 +9074,7 @@
         btn.disabled = !e.target.checked;
         btn.style.opacity = e.target.checked ? '1' : '0.45';
       });
+      $('btnAutoFixDupOrderNos').addEventListener('click', fixDuplicateOrderNumbersInPreFlight);
       $('pfErrorList').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-pf-edit]');
         if (!btn) return;
