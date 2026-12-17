@@ -1060,6 +1060,130 @@
       line-height: 1.25;
     }
 
+    /* Swipeable KPI Carousel (Fixed height matching Slide 1) */
+    .kpi-carousel-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .kpi-carousel-track {
+      display: flex;
+      overflow-x: auto;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .kpi-carousel-track::-webkit-scrollbar { display: none; }
+    .kpi-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      min-width: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+    }
+    .kpi-carousel-track .stat-grid {
+      border: none;
+      border-radius: 0;
+    }
+    .kpi-slide-products {
+      position: relative;
+      background: var(--bg);
+    }
+    .prod-stat-grid {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(var(--p-cols, 3), minmax(0, 1fr));
+      grid-template-rows: repeat(var(--p-rows, 2), minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
+    }
+    .prod-stat-grid.scrollable {
+      grid-template-rows: none;
+      grid-auto-rows: minmax(36px, 1fr);
+      overflow-y: auto;
+    }
+    .prod-stat-cell {
+      background: var(--surface);
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 1px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .prod-stat-cell.is-other,
+    .prod-stat-cell.is-empty {
+      background: var(--bg);
+    }
+    .prod-stat-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.25;
+    }
+    .prod-stat-val {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+    .prod-stat-val.is-zero {
+      color: #D1D5DB;
+      font-weight: 600;
+    }
+    .prod-stat-unit {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    /* โหมดซอยช่อง 7-8 รายการ */
+    .prod-stat-grid.density-compact .prod-stat-cell { padding: 5px 7px; }
+    .prod-stat-grid.density-compact .prod-stat-name { font-size: 10.5px; }
+    .prod-stat-grid.density-compact .prod-stat-val { font-size: 14px; }
+    /* โหมดซอยช่อง 9+ รายการ (3 แถว จัดชื่อซ้าย-เลขขวา) */
+    .prod-stat-grid.density-dense .prod-stat-cell {
+      padding: 2px 7px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .prod-stat-grid.density-dense .prod-stat-name { font-size: 10.5px; }
+    .prod-stat-grid.density-dense .prod-stat-val { font-size: 13px; flex-shrink: 0; }
+    .prod-stat-grid.density-dense .prod-stat-unit { display: none; }
+
+    .kpi-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .kpi-dot {
+      height: 6px;
+      width: 6px;
+      padding: 0;
+      border-radius: var(--radius-pill);
+      background: var(--border-strong);
+      transition: width 180ms ease, background-color 180ms ease;
+    }
+    .kpi-dot.active {
+      width: 18px;
+      background: var(--primary);
+    }
+
     .mini-tab-btn {
       min-height: 34px;
       padding: 4px 10px;
@@ -1635,7 +1759,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v33)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v34)</p>
         </div>
       </div>
 
@@ -1909,34 +2033,51 @@
         </div>
       </div>
 
-      <!-- Clean Operations Stat Bar + Today 24h (00:00-23:59) Combined Flash & Post Summary -->
-      <div id="kpiLine" class="stat-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-        <div class="stat-cell">
-          <span class="stat-label">รอส่งออก</span>
-          <span class="stat-val" id="kpiPending">0</span>
-        </div>
-        <div class="stat-cell">
-          <span class="stat-label">ยอด COD รวม</span>
-          <span class="stat-val" id="kpiCod" style="color:var(--cod);">฿0</span>
-        </div>
-        <div class="stat-cell">
-          <span class="stat-label">ยอดโอนแล้ว</span>
-          <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
-        </div>
-        <div class="stat-cell stat-sub-row">
-          <span class="stat-label">ออเดอร์วันนี้</span>
-          <div class="stat-val-inline">
-            <span class="stat-val" id="kpiTodayCount">0</span>
-            <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
+      <!-- Swipeable KPI Summary (Slide 1: ยอดรวม | Slide 2: จำนวนกล่องสินค้าขายดีวันนี้) -->
+      <div class="kpi-carousel-wrap">
+        <div id="kpiCarouselTrack" class="kpi-carousel-track">
+          <!-- Slide 1: ยอดรวมคิว & สรุปวันนี้ -->
+          <div class="kpi-slide">
+            <div id="kpiLine" class="stat-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <div class="stat-cell">
+                <span class="stat-label">รอส่งออก</span>
+                <span class="stat-val" id="kpiPending">0</span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">ยอด COD รวม</span>
+                <span class="stat-val" id="kpiCod" style="color:var(--cod);">฿0</span>
+              </div>
+              <div class="stat-cell">
+                <span class="stat-label">ยอดโอนแล้ว</span>
+                <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
+              </div>
+              <div class="stat-cell stat-sub-row">
+                <span class="stat-label">ออเดอร์วันนี้</span>
+                <div class="stat-val-inline">
+                  <span class="stat-val" id="kpiTodayCount">0</span>
+                  <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
+                </div>
+              </div>
+              <div class="stat-cell stat-sub-row">
+                <span class="stat-label">ยอดขายวันนี้</span>
+                <span class="stat-val" id="kpiTodaySales">฿0</span>
+              </div>
+              <div class="stat-cell stat-sub-row">
+                <span class="stat-label">ค่าส่ง Flash</span>
+                <span class="stat-val" id="kpiTodayFlashShip" style="color:var(--cod);">฿0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Slide 2: ยอดกล่องสินค้าขายดีวันนี้ -->
+          <div class="kpi-slide kpi-slide-products">
+            <div id="kpiTodayProductsGrid" class="prod-stat-grid"></div>
           </div>
         </div>
-        <div class="stat-cell stat-sub-row">
-          <span class="stat-label">ยอดขายวันนี้</span>
-          <span class="stat-val" id="kpiTodaySales">฿0</span>
-        </div>
-        <div class="stat-cell stat-sub-row">
-          <span class="stat-label">ค่าส่ง Flash</span>
-          <span class="stat-val" id="kpiTodayFlashShip" style="color:var(--cod);">฿0</span>
+
+        <div class="kpi-dots" role="tablist" aria-label="สลับมุมมองสรุปยอด">
+          <button type="button" class="kpi-dot active" data-kpi-slide="0" title="สรุปยอดวันนี้"></button>
+          <button type="button" class="kpi-dot" data-kpi-slide="1" title="สินค้าขายดีวันนี้"></button>
         </div>
       </div>
 
@@ -3951,6 +4092,7 @@
           lsSet(LS.PRODUCTS, JSON.stringify(state.products));
           renderPresetChips();
           renderProdManageList();
+          scheduleQueueRender();
         }
       }, () => {});
 
@@ -6493,6 +6635,125 @@
       return '<span class="badge badge-slate">รอส่งออก</span>';
     }
 
+    let kpiCarouselBound = false;
+    function bindKpiCarouselOnce() {
+      if (kpiCarouselBound) return;
+      const track = $('kpiCarouselTrack');
+      const dots = document.querySelectorAll('[data-kpi-slide]');
+      if (!track || dots.length === 0) return;
+      kpiCarouselBound = true;
+
+      let scrollTick = null;
+      track.addEventListener('scroll', () => {
+        if (scrollTick) cancelAnimationFrame(scrollTick);
+        scrollTick = requestAnimationFrame(() => {
+          const w = track.clientWidth || 1;
+          const idx = Math.round(track.scrollLeft / w);
+          dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        });
+      }, { passive: true });
+
+      dots.forEach((dot) => {
+        dot.addEventListener('click', () => {
+          const idx = Number(dot.dataset.kpiSlide) || 0;
+          track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
+        });
+      });
+    }
+
+    function renderTodayProductStats(todayOrders) {
+      bindKpiCarouselOnce();
+      const grid = $('kpiTodayProductsGrid');
+      if (!grid) return;
+
+      // อิงลำดับจากปุ่มสินค้าขายดีในหน้าตั้งค่า
+      const presets = Array.isArray(state.products) ? state.products : [];
+      const norm = (s) => String(s || '').trim().toLowerCase();
+      const presetMap = new Map();
+      const counts = new Map();
+
+      presets.forEach((p) => {
+        const key = norm(p.name);
+        if (key && !presetMap.has(key)) {
+          presetMap.set(key, p.id);
+          counts.set(p.id, 0);
+        }
+      });
+
+      let otherCount = 0;
+
+      todayOrders.forEach((o) => {
+        const matchedIds = new Set();
+        let hasOther = false;
+        let itemNames = [];
+
+        if (Array.isArray(o.structuredItems) && o.structuredItems.length > 0) {
+          itemNames = o.structuredItems.map((it) => it && it.name).filter(Boolean);
+        } else if (Array.isArray(o.items) && o.items.length > 0) {
+          itemNames = o.items.map((line) => String(line || '').split('|')[0].trim()).filter(Boolean);
+        }
+
+        if (itemNames.length === 0) {
+          hasOther = true;
+        } else {
+          itemNames.forEach((rawName) => {
+            const pid = presetMap.get(norm(rawName));
+            if (pid) matchedIds.add(pid);
+            else hasOther = true;
+          });
+        }
+
+        // 1 ออเดอร์ (1 กล่อง) นับสินค้าชนิดเดียวกันสูงสุดแค่ 1 แต่คนละชนิดนับเพิ่มอย่างละ 1
+        matchedIds.forEach((pid) => counts.set(pid, (counts.get(pid) || 0) + 1));
+        if (hasOther) otherCount += 1;
+      });
+
+      const slots = presets.map((p) => ({
+        name: p.name,
+        count: counts.get(p.id) || 0,
+        isOther: false
+      }));
+      slots.push({ name: 'อื่นๆ', count: otherCount, isOther: true });
+
+      // คำนวณการซอยช่องอัตโนมัติให้พอดีความสูงตารางเดิม
+      const n = slots.length;
+      let cols = 3;
+      let rows = 2;
+      let density = '';
+      let scrollable = false;
+
+      if (n <= 3) { cols = Math.max(1, n); rows = 1; }
+      else if (n === 4) { cols = 2; rows = 2; }
+      else if (n <= 6) { cols = 3; rows = 2; }
+      else if (n <= 8) { cols = 4; rows = 2; density = 'density-compact'; }
+      else if (n <= 9) { cols = 3; rows = 3; density = 'density-dense'; }
+      else if (n <= 12) { cols = 4; rows = 3; density = 'density-dense'; }
+      else { cols = 4; rows = 3; density = 'density-dense'; scrollable = true; }
+
+      grid.className = `prod-stat-grid${density ? ' ' + density : ''}${scrollable ? ' scrollable' : ''}`;
+      grid.style.setProperty('--p-cols', String(cols));
+      grid.style.setProperty('--p-rows', String(rows));
+
+      const cellsHtml = slots.map((s) => `
+        <div class="prod-stat-cell${s.isOther ? ' is-other' : ''}" title="${esc(s.name)}: ${s.count} กล่อง">
+          <span class="prod-stat-name">${esc(s.name)}</span>
+          <span class="prod-stat-val${s.count === 0 ? ' is-zero' : ''}">
+            ${s.count}<span class="prod-stat-unit">กล่อง</span>
+          </span>
+        </div>
+      `);
+
+      // เติมช่องว่างให้เต็มกริดเพื่อความเรียบร้อยของเส้นขอบ
+      if (!scrollable) {
+        const totalCells = cols * rows;
+        for (let i = slots.length; i < totalCells; i++) {
+          cellsHtml.push('<div class="prod-stat-cell is-empty"></div>');
+        }
+      }
+
+      grid.innerHTML = cellsHtml.join('');
+    }
+
     function renderQueueNow() {
       const allLocal = getAllOrdersSorted();
       const activeAll = allLocal.filter(o => !o.deleted);
@@ -6571,6 +6832,7 @@
       if (tSalesEl) tSalesEl.textContent = `฿${todayTotalAmt.toLocaleString()}`;
       const tShipEl = $('kpiTodayFlashShip');
       if (tShipEl) tShipEl.textContent = `฿${todayFlashShipTotal.toLocaleString()}`;
+      renderTodayProductStats(todayOrders);
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
         : (state.activeCategory === 'all' ? 'ทุกช่องทาง' : (isTrash ? 'ถังขยะ' : '⚡ Flash Express'));
@@ -8069,6 +8331,7 @@
       resetProdForm();
       renderPresetChips();
       renderProdManageList();
+      scheduleQueueRender();
       showToast('บันทึกสินค้าขายดีแล้ว', 'success');
     }
 
@@ -9198,6 +9461,7 @@
           syncConfigCloud('products', { list: state.products, updatedAtMs: Date.now() });
           renderPresetChips();
           renderProdManageList();
+          scheduleQueueRender();
           showToast('ลบสินค้าขายดีแล้ว', 'info');
         }
       });
@@ -9354,6 +9618,7 @@
             state.products = JSON.parse(e.newValue);
             renderPresetChips();
             renderProdManageList();
+            scheduleQueueRender();
           } catch {}
         } else if (e.key === LS.ROOM) {
           state.syncRoom = e.newValue || '';
