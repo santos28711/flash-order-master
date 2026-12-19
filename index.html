@@ -1092,9 +1092,26 @@
       position: relative;
       background: var(--bg);
     }
-    .prod-stat-grid {
+    .prod-slide-inner {
       position: absolute;
       inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .prod-period-bar {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--warn-text);
+      background: var(--warn-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 2px 10px;
+      text-align: center;
+      line-height: 1.4;
+      flex-shrink: 0;
+    }
+    .prod-stat-grid {
+      flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: repeat(var(--p-cols, 3), minmax(0, 1fr));
       grid-template-rows: repeat(var(--p-rows, 2), minmax(0, 1fr));
@@ -1759,7 +1776,7 @@
         <div class="brand-mark">⚡</div>
         <div class="brand-text">
           <h1 class="brand-title">Flash Order Master</h1>
-          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v35)</p>
+          <p class="brand-sub">Flash Express • ไปรษณีย์ไทย (v36)</p>
         </div>
       </div>
 
@@ -2052,26 +2069,29 @@
                 <span class="stat-val" id="kpiPaid" style="color:var(--paid);">฿0</span>
               </div>
               <div class="stat-cell stat-sub-row">
-                <span class="stat-label">ออเดอร์วันนี้</span>
+                <span class="stat-label" id="kpiDayCountLabel">ออเดอร์วันนี้</span>
                 <div class="stat-val-inline">
                   <span class="stat-val" id="kpiTodayCount">0</span>
                   <span class="stat-sub-meta" id="kpiTodaySplit"><span><i class="dot-flash"></i>0</span><span><i class="dot-post"></i>0</span></span>
                 </div>
               </div>
               <div class="stat-cell stat-sub-row">
-                <span class="stat-label">ยอดขายวันนี้</span>
+                <span class="stat-label" id="kpiDaySalesLabel">ยอดขายวันนี้</span>
                 <span class="stat-val" id="kpiTodaySales">฿0</span>
               </div>
               <div class="stat-cell stat-sub-row">
-                <span class="stat-label">ค่าส่ง Flash</span>
+                <span class="stat-label" id="kpiDayShipLabel">ค่าส่ง Flash</span>
                 <span class="stat-val" id="kpiTodayFlashShip" style="color:var(--cod);">฿0</span>
               </div>
             </div>
           </div>
 
-          <!-- Slide 2: ยอดกล่องสินค้าขายดีวันนี้ -->
+          <!-- Slide 2: ยอดกล่องสินค้าขายดีวันนี้ / เมื่อวาน -->
           <div class="kpi-slide kpi-slide-products">
-            <div id="kpiTodayProductsGrid" class="prod-stat-grid"></div>
+            <div class="prod-slide-inner">
+              <div id="kpiProductsPeriodBar" class="prod-period-bar hidden">ยอดกล่องสินค้า (เมื่อวาน)</div>
+              <div id="kpiTodayProductsGrid" class="prod-stat-grid"></div>
+            </div>
           </div>
         </div>
 
@@ -6668,8 +6688,13 @@
       });
     }
 
-    function renderTodayProductStats(todayOrders) {
+    function renderTodayProductStats(todayOrders, isYesterday = false) {
       bindKpiCarouselOnce();
+      const periodBar = $('kpiProductsPeriodBar');
+      if (periodBar) {
+        periodBar.classList.toggle('hidden', !isYesterday);
+        if (isYesterday) periodBar.textContent = 'ยอดกล่องสินค้า (เมื่อวาน)';
+      }
       const grid = $('kpiTodayProductsGrid');
       if (!grid) return;
 
@@ -6815,31 +6840,38 @@
       $('kpiCod').textContent = `฿${kCod.toLocaleString()}`;
       $('kpiPaid').textContent = `฿${kPaid.toLocaleString()}`;
 
+      const isYesterdayView = state.queueDateMode === 'yesterday';
       const nowMs = Date.now();
       const todayStartMs = getThaiDayStartMs(nowMs);
-      const todayEndMs = getThaiDayEndMs(nowMs);
-      const todayOrders = activeAll.filter(o => {
+      const dayStartMs = isYesterdayView ? (todayStartMs - 86400000) : todayStartMs;
+      const dayEndMs = isYesterdayView ? (todayStartMs - 1) : getThaiDayEndMs(nowMs);
+      const dayOrders = activeAll.filter(o => {
         const ts = Number(o.createdAtMs) || 0;
-        return ts >= todayStartMs && ts <= todayEndMs;
+        return ts >= dayStartMs && ts <= dayEndMs;
       });
-      const todayFlashOrders = todayOrders.filter(o => o.routeChannel !== 'myorder');
-      const todayFlashCnt = todayFlashOrders.length;
-      const todayMyOrderCnt = todayOrders.filter(o => o.routeChannel === 'myorder').length;
-      const todayTotalAmt = todayOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : (o.saleAmount || 0)), 0);
-      const todayFlashCodAmt = todayFlashOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
-      const todayFlashShipTotal = Math.round((todayFlashCnt * 17) + (todayFlashCodAmt * 0.015));
+      const dayFlashOrders = dayOrders.filter(o => o.routeChannel !== 'myorder');
+      const dayFlashCnt = dayFlashOrders.length;
+      const dayMyOrderCnt = dayOrders.filter(o => o.routeChannel === 'myorder').length;
+      const dayTotalAmt = dayOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : (o.saleAmount || 0)), 0);
+      const dayFlashCodAmt = dayFlashOrders.reduce((s, o) => s + (o.paymentMode === 'COD' ? (o.cod || 0) : 0), 0);
+      const dayFlashShipTotal = Math.round((dayFlashCnt * 17) + (dayFlashCodAmt * 0.015));
+
+      const lblCnt = $('kpiDayCountLabel');
+      if (lblCnt) lblCnt.textContent = isYesterdayView ? 'ออเดอร์เมื่อวาน' : 'ออเดอร์วันนี้';
+      const lblSales = $('kpiDaySalesLabel');
+      if (lblSales) lblSales.textContent = isYesterdayView ? 'ยอดขายเมื่อวาน' : 'ยอดขายวันนี้';
 
       const tCntEl = $('kpiTodayCount');
-      if (tCntEl) tCntEl.textContent = String(todayOrders.length);
+      if (tCntEl) tCntEl.textContent = String(dayOrders.length);
       const tSplitEl = $('kpiTodaySplit');
       if (tSplitEl) {
-        tSplitEl.innerHTML = `<span><i class="dot-flash"></i>${todayFlashCnt}</span><span><i class="dot-post"></i>${todayMyOrderCnt}</span>`;
+        tSplitEl.innerHTML = `<span><i class="dot-flash"></i>${dayFlashCnt}</span><span><i class="dot-post"></i>${dayMyOrderCnt}</span>`;
       }
       const tSalesEl = $('kpiTodaySales');
-      if (tSalesEl) tSalesEl.textContent = `฿${todayTotalAmt.toLocaleString()}`;
+      if (tSalesEl) tSalesEl.textContent = `฿${dayTotalAmt.toLocaleString()}`;
       const tShipEl = $('kpiTodayFlashShip');
-      if (tShipEl) tShipEl.textContent = `฿${todayFlashShipTotal.toLocaleString()}`;
-      renderTodayProductStats(todayOrders);
+      if (tShipEl) tShipEl.textContent = `฿${dayFlashShipTotal.toLocaleString()}`;
+      renderTodayProductStats(dayOrders, isYesterdayView);
       $('kpiChannelLabel').textContent = state.activeCategory === 'myorder'
         ? '📮 ไปรษณีย์ไทย'
         : (state.activeCategory === 'all' ? 'ทุกช่องทาง' : (isTrash ? 'ถังขยะ' : '⚡ Flash Express'));
